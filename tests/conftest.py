@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 
 # Every test uses the same "today" so dates are reproducible: Wednesday 25 November 2026.
-# ghodwa = Thu 26, ba3d ghodwa = Fri 27, nhar el jem3a = Fri 27.
+# tomorrow = Thu 26, the day after tomorrow = Fri 27, next Friday = Fri 27.
 TODAY = date(2026, 11, 25)
 MODEL = "mistral:7b-instruct"
 

@@ -2,9 +2,9 @@
 
     from src.pipeline.chatbot import warm_up, stream_query, handle_query
     warm_up()                                             # once, when the app starts (loads every model)
-    for kind, value in stream_query("nheb hotel f jerba", thread_id="user-1"):
+    for kind, value in stream_query("hotel in djerba", thread_id="user-1"):
         ...                                               # ("token", piece) / ("replace", text) / ("done", (reply, debug))
-    reply, debug = handle_query("ghodwa", thread_id="user-1")   # same, without streaming
+    reply, debug = handle_query("tomorrow", thread_id="user-1")   # same, without streaming
 
 It wraps the graph (src/pipeline/graph.py): builds it ONCE, starts a turn with new_turn(), passes today's date
 (Context), forwards the streamed words, and collects the debug info for the UI's side panel.
@@ -30,12 +30,13 @@ def warm_up():
     """Send one message through the whole graph so every model is loaded (~15 s once) before real users arrive.
     It uses its own throwaway conversation, so no real conversation is affected."""
     t = time.perf_counter()
-    handle_query("salam", thread_id="__warm_up__")
+    handle_query("hello", thread_id="__warm_up__")
     return time.perf_counter() - t
 
 
-def debug_info(s, total_seconds, first_word_seconds):
-    """What the UI's side panel shows: what each stage understood and decided, and how long it took."""
+def debug_info(s, total_seconds, first_word_seconds, steps=()):
+    """What the UI shows under "Thinking…": what each stage understood and decided, how long it took,
+    every step (node + what it wrote) and the complete state of the graph after the turn."""
     result = s.get("result") or {}
     return {
         "language": f"{s.get('lang')} ({s.get('lang_confidence', 0):.0%})",
@@ -53,25 +54,42 @@ def debug_info(s, total_seconds, first_word_seconds):
         "timings_s": {**{k: round(v, 3) for k, v in (s.get("timings") or {}).items()},
                       "first_words": round(first_word_seconds, 2) if first_word_seconds else None,
                       "total": round(total_seconds, 2)},
+        "steps": list(steps),                  # [{"node", "wrote", "at_s"}] in the order the nodes finished
+        "state": dict(s),                      # the whole LangGraph state after the turn (card + memory + reply)
     }
 
 
 def stream_query(text, thread_id, today=None):
-    """Run one user message. Yields ("token", piece) while Mistral writes, ("replace", text) if the reply is
-    replaced by a fallback, and finally ("done", (reply, debug))."""
+    """Run one user message. Yields:
+        ("step", {"node", "wrote", "at_s"})   each time a node finishes (what it wrote into the state)
+        ("token", piece)                      while Mistral writes
+        ("replace", text)                     if the reply is replaced by a fallback
+        ("done", (reply, debug))              at the end
+    """
     app = get_app()
     config = {"configurable": {"thread_id": thread_id}}
     context = Context(today=today or date.today())
-    t0, first, state = time.perf_counter(), None, None
-    for mode, chunk in app.stream(new_turn(text), config, context=context, stream_mode=["custom", "values"]):
+    t0, first, state, steps = time.perf_counter(), None, None, []
+    # subgraphs=True: also report the nodes INSIDE the Understanding agent. Each item is then
+    # (namespace, mode, chunk); namespace () = the main graph, ("understanding:<id>",) = inside the subgraph.
+    for ns, mode, chunk in app.stream(new_turn(text), config, context=context, subgraphs=True,
+                                      stream_mode=["custom", "values", "updates"]):
         if mode == "custom" and "token" in chunk:
             first = first or time.perf_counter() - t0
             yield "token", chunk["token"]
         elif mode == "custom" and "replace" in chunk:
             yield "replace", chunk["replace"]
-        elif mode == "values":
+        elif mode == "updates":                # {node: what it wrote}
+            for node, wrote in chunk.items():
+                if not ns and node == "understanding":
+                    continue                   # the subgraph's summary: its 4 nodes were already reported
+                step = {"node": f"{ns[0].split(':')[0]}:{node}" if ns else node, "wrote": wrote,
+                        "at_s": round(time.perf_counter() - t0, 2)}
+                steps.append(step)
+                yield "step", step
+        elif mode == "values" and not ns:
             state = chunk                      # the state after each step; the last one is the final state
-    yield "done", (state.get("reply") or "", debug_info(state, time.perf_counter() - t0, first))
+    yield "done", (state.get("reply") or "", debug_info(state, time.perf_counter() - t0, first, steps))
 
 
 def handle_query(text, thread_id, today=None):
@@ -87,15 +105,16 @@ if __name__ == "__main__":
     import sys
     sys.stdout.reconfigure(encoding="utf-8")
     print(f"warm-up: {warm_up():.1f} s")
-    for msg in ["nheb hotel f jerba", "nhar el jem3a, 3 lyeli"]:
+    for msg in ["je cherche un hôtel à jerba", "vendredi, 3 nuits"]:
         print(f"\nUSER: {msg}\nBOT:  ", end="", flush=True)
         for kind, value in stream_query(msg, thread_id="demo"):
             if kind == "token":
                 print(value, end="", flush=True)
             elif kind == "replace":
                 print(f"\n[replaced]\n{value}", end="")
-            else:
+            elif kind == "done":
                 reply, debug = value
                 if debug["route"] == "clarifier":
                     print(reply, end="")
-                print("\nDEBUG:", json.dumps({k: v for k, v in debug.items() if k != "tool"}, ensure_ascii=False, indent=1))
+                print("\nDEBUG:", json.dumps({k: v for k, v in debug.items() if k not in ("tool", "steps", "state")},
+                                             ensure_ascii=False, indent=1))

@@ -42,31 +42,31 @@ def mistral_says(monkeypatch, module, *pieces, crash=False):
 # ---------- Clarifier ----------
 
 def test_clarifier_asks_in_the_conversation_language():
-    out = clarifier_node({"pending": {"slot": "date", "times_asked": 1}, "conv_lang": "tn_latin"})
-    assert out["reply"] == "Lel ama nhar?"
-    assert out["history"] == [{"role": "bot", "text": "Lel ama nhar?"}]
+    out = clarifier_node({"pending": {"slot": "date", "times_asked": 1}, "conv_lang": "fr"})
+    assert out["reply"] == "Pour quelle date ?"
+    assert out["history"] == [{"role": "bot", "text": "Pour quelle date ?"}]
 
 
 def test_clarifier_doubtful_place_question():
-    out = clarifier_node({"pending": {"slot": "destination", "times_asked": 1, "doubtful": "touens"},
+    out = clarifier_node({"pending": {"slot": "destination", "times_asked": 1, "doubtful": "sousee"},
                           "conv_lang": "fr"})
     assert out["reply"] == QUESTIONS["doubtful"]["fr"]
 
 
-def test_every_required_slot_has_a_question_in_the_3_languages():
+def test_every_required_slot_has_a_question_in_both_languages():
     needed = {slot for slots in REQUIRED.values() for slot in slots} | {"doubtful"}
     for slot in needed:
-        assert set(QUESTIONS[slot]) == {"en", "fr", "tn_latin"}, slot
+        assert set(QUESTIONS[slot]) == {"en", "fr"}, slot
 
 
 # ---------- Chat agent ----------
 
 def test_chat_agent_streams_mistral_reply(monkeypatch, stream_events):
-    mistral_says(monkeypatch, chat_agent, "Aslema! ", "Kifech najjem n3awnek?")
-    out = chat_agent.chat_agent_node({"text": "salam", "conv_lang": "tn_latin", "lang_confidence": 0.9,
-                                      "history": [{"role": "user", "text": "salam"}], "route_reason": ""}, RUNTIME)
-    assert out["reply"] == "Aslema! Kifech najjem n3awnek?"
-    assert stream_events == [{"token": "Aslema! "}, {"token": "Kifech najjem n3awnek?"}]
+    mistral_says(monkeypatch, chat_agent, "Bonjour ! ", "Comment puis-je vous aider ?")
+    out = chat_agent.chat_agent_node({"text": "bonjour", "conv_lang": "fr", "lang_confidence": 0.9,
+                                      "history": [{"role": "user", "text": "bonjour"}], "route_reason": ""}, RUNTIME)
+    assert out["reply"] == "Bonjour ! Comment puis-je vous aider ?"
+    assert stream_events == [{"token": "Bonjour ! "}, {"token": "Comment puis-je vous aider ?"}]
 
 
 def test_chat_agent_falls_back_when_mistral_fails(monkeypatch, stream_events):
@@ -76,16 +76,16 @@ def test_chat_agent_falls_back_when_mistral_fails(monkeypatch, stream_events):
     assert stream_events == [{"replace": chat_agent.FALLBACK["fr"]}]
 
 
-def test_chat_agent_first_unsure_message_lets_mistral_choose_the_language(monkeypatch, stream_events):
-    fake = mistral_says(monkeypatch, chat_agent, "ok")
-    chat_agent.chat_agent_node({"text": "salam", "conv_lang": "fr", "lang_confidence": 0.55,
-                                "history": [{"role": "user", "text": "salam"}], "route_reason": ""}, RUNTIME)
-    assert chat_agent.SAME_LANGUAGE in fake.messages[0]["content"]
+def test_chat_agent_never_lets_mistral_choose_the_language(monkeypatch, stream_events):
+    fake = mistral_says(monkeypatch, chat_agent, "ok")             # first message, unsure detection
+    chat_agent.chat_agent_node({"text": "hello", "conv_lang": "en", "lang_confidence": 0.72,
+                                "history": [{"role": "user", "text": "hello"}], "route_reason": ""}, RUNTIME)
+    assert "Reply in English" in fake.messages[0]["content"]       # the Supervisor's choice, stated explicitly
 
 
 def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_events):
     fake = mistral_says(monkeypatch, chat_agent, "ok")
-    chat_agent.chat_agent_node({"text": "chnowa?", "conv_lang": "tn_latin", "history": [],
+    chat_agent.chat_agent_node({"text": "what?", "conv_lang": "en", "history": [],
                                 "route_reason": "C: unclear message (trip_cost only 40%)"}, RUNTIME)
     assert chat_agent.SITUATIONS["unclear"] in fake.messages[0]["content"]
 
@@ -93,9 +93,11 @@ def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_eve
 # ---------- Responder: the numbers check ----------
 
 @pytest.mark.parametrize("reply, numbers", [
-    ("Fi Jerba 3la 7aja, 9adech?", set()),               # single digits stuck to letters = Arabizi letters
+    ("No price yet, sorry.", set()),
     ("415 TND", {415.0}),
-    ("165dt", {165.0}),                                   # 2+ digits stuck to letters = a price
+    ("165dt", {165.0}),                                   # digits stuck to letters after them = still a number
+    ("a 5km walk at 3pm", {5.0, 3.0}),                    # single digits too (checked since Arabizi was removed)
+    ("flight TU721", set()),                              # digits glued to letters BEFORE them = a code
     ("1,285 TND", {1285.0}),                              # thousands separator
     ("min. 30,000 EUR", {30000.0}),
     ("3.4 dinars", {3.4}),
@@ -134,8 +136,8 @@ def test_responder_replaces_an_answer_with_an_invented_price(monkeypatch, stream
 
 def test_responder_falls_back_to_the_data_card_when_mistral_fails(monkeypatch, stream_events):
     mistral_says(monkeypatch, responder, crash=True)
-    out = responder.responder_node({**STATE, "conv_lang": "tn_latin"}, RUNTIME)
-    assert out["reply"].startswith("Hedha elli l9itou:")
+    out = responder.responder_node({**STATE, "conv_lang": "fr"}, RUNTIME)
+    assert out["reply"].startswith("Voici ce que j'ai trouvé :")
     assert out["reply_checks"]["source"] == "fallback (ConnectionError)"
 
 

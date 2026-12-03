@@ -1,8 +1,8 @@
 """MODEL TESTS - do the 3 saved models load and behave on CLEAR examples?
 
-    fastText (models/lang_detect/), XLM-R NER (models/ner_xlmr/), MLP classifier (models/classifier/)
+    lid.176 (models/lang_detect/), XLM-R NER (models/ner_xlmr/), MLP classifier (models/classifier/)
 
-These do NOT measure accuracy (that is done in the notebooks, on val and test). They catch a broken setup:
+These do NOT measure accuracy (that is done by the evaluation scripts, on val and test). They catch a broken setup:
 a missing or wrong model file, a changed library version, a preprocessing change that silently breaks the input.
 The models are large files kept out of git, so if one is missing the test is skipped with the reason.
 Loading takes ~15 s the first time (the NER model is 546 MB), then each prediction is fast.
@@ -16,25 +16,32 @@ MODELS = Path(__file__).resolve().parents[1] / "models"
 
 def need(path):
     if not (MODELS / path).exists():
-        pytest.skip(f"model not found: models/{path} (re-create it with its notebook)")
+        pytest.skip(f"model not found: models/{path} (re-create it with its training script or download)")
 
 
-# ---------- Module 1: language detection (fastText) ----------
+# ---------- Module 1: language detection (lid.176, en vs fr only) ----------
 
 @pytest.mark.parametrize("text, lang", [
-    ("nheb nemchi l jerba ghodwa, 9adech el billet?", "tn_latin"),
     ("je voudrais réserver un hôtel à paris pour trois nuits", "fr"),
     ("i would like to book a flight to paris tomorrow", "en"),
+    ("bonjour", "fr"),
 ])
 def test_language_detection(text, lang):
-    need("lang_detect/fasttext_lang.bin")
+    need("lang_detect/lid.176.ftz")
     from src.lang_detect.detect import detect_language
     got, confidence = detect_language(text)
     assert got == lang and 0.8 <= confidence <= 1.0
 
 
+def test_language_detection_hello_is_english_but_unsure():
+    need("lang_detect/lid.176.ftz")              # the greeting the old from-scratch model got wrong (fr 62%)
+    from src.lang_detect.detect import detect_language
+    got, confidence = detect_language("hello")
+    assert got == "en" and 0.5 <= confidence < 0.8
+
+
 def test_language_detection_empty_text():
-    need("lang_detect/fasttext_lang.bin")
+    need("lang_detect/lid.176.ftz")
     from src.lang_detect.detect import detect_language
     assert detect_language("   ") == (None, 0.0)
 
@@ -42,7 +49,7 @@ def test_language_detection_empty_text():
 # ---------- Module 4: NER (XLM-R) ----------
 
 @pytest.mark.parametrize("text, expected", [
-    ("nheb billet men tunis l jerba ghodwa", [("tunis", "LOC"), ("jerba", "LOC"), ("ghodwa", "DATE")]),
+    ("flight from tunis to jerba tomorrow", [("tunis", "LOC"), ("jerba", "LOC"), ("tomorrow", "DATE")]),
     ("quel temps fait-il à Djerba demain ?", [("Djerba", "LOC"), ("demain", "DATE")]),
     ("hotels in sousse next weekend", [("sousse", "LOC"), ("next weekend", "DATE")]),
 ])
@@ -57,8 +64,8 @@ def test_ner_finds_places_and_dates(text, expected):
 # ---------- Module 3: subcategory classifier (MLP on TF-IDF) ----------
 
 @pytest.mark.parametrize("masked, subcategory", [
-    ("9adech el billet l <LOC> <DATE> ?", "flight_price"),
-    ("nheb hotel f <LOC>", "hotel_search"),
+    ("combien coûte le billet d'avion pour <LOC> <DATE> ?", "flight_price"),
+    ("je cherche un hôtel à <LOC>", "hotel_search"),
     ("what's the weather like in <LOC> <DATE>?", "weather"),
     ("do i need a visa for <LOC>?", "visa_documents"),
     ("how many kg of luggage can i take with tunisair?", "baggage"),
@@ -85,8 +92,8 @@ def test_classifier_category_comes_from_the_subcategory():
 
 @pytest.mark.parametrize("text, is_travel", [
     ("i need a flight from tunis to paris next friday", True),
-    ("9adech el hotel f jerba lila?", True),
-    ("chkoun rba7 el match lbare7?", False),
+    ("combien coûte une nuit d'hôtel à djerba ?", True),
+    ("who won the football match yesterday?", False),
     ("merci beaucoup", False),
 ])
 def test_travel_filter_on_clear_messages(ollama, text, is_travel):

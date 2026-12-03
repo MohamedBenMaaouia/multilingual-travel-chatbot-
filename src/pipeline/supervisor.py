@@ -3,7 +3,7 @@
 No model, no LLM: plain rules, so every decision is instant and explainable (written in `route_reason`).
 The Supervisor is the ONLY writer of the memory keys `topic`, `slots`, `pending` and `conv_lang`.
 
-    1. card -> slot values        ("jarba", role destination -> destination = place = Djerba)
+    1. card -> slot values        ("jerba", role destination -> destination = place = Djerba)
     2. rules, first match wins:
          A  answer to our question   the bot asked for X (pending) and the message contains X
          B  follow-up / correction   topic in memory + new values + no clear new subject
@@ -20,8 +20,13 @@ from src.pipeline.state import ChatState
 from src.pipeline.understanding import mask
 
 CONFIDENT = 0.60        # classifier probability above which a DIFFERENT subcategory means "new subject"
-LANG_CONFIDENT = 0.80   # fastText probability above which the message's language becomes the conversation's
+LANG_CONFIDENT = 0.80   # lid.176 en-vs-fr confidence above which the message's language becomes the conversation's
+                        # (chosen on train + val + challenge + short messages: catches 6 of the 10 mistakes there)
 MAX_ASKS = 2            # questions for the same slot before giving up
+# Small words that open a reply or a correction ("non, après-demain", "yes, and in sousse?") without bringing a
+# subject: they do not count as the "real word" that lets the classifier announce a new subject.
+FILLER_WORDS = {"yes", "no", "and", "but", "ok", "okay", "then", "sorry", "instead", "rather", "actually",
+                "oui", "non", "et", "mais", "alors", "pardon", "plutot", "plutôt", "enfin", "finalement"}
 
 EXPERT = {"flights": "flights", "accommodation": "hotels", "destination_info": "destination",
           "budget_money": "money", "local_transport": "local_transport"}
@@ -91,26 +96,26 @@ def supervisor_node(state: ChatState):
     topic, pending = state.get("topic"), state.get("pending")
     values = new_values(state)
 
-    # conversation language (fix 4): only a confident detection on a real sentence (2+ words) changes it.
-    # fastText is over-confident on content-free messages ("paris", "?"), found in Module 1.
+    # conversation language: the first message sets it (even when unsure: there is nothing else to go on);
+    # after that, only a CONFIDENT detection changes it. An unsure message ("demain", "paris ?") keeps it.
     lang = state.get("lang")
-    real_sentence = len(state["text"].split()) >= 2
-    if lang and ((state.get("lang_confidence", 0) >= LANG_CONFIDENT and real_sentence) or not state.get("conv_lang")):
+    if lang and (state.get("lang_confidence", 0) >= LANG_CONFIDENT or not state.get("conv_lang")):
         conv_lang = lang
     else:
         conv_lang = state.get("conv_lang") or "en"
 
     sub, conf = state.get("subcategory"), state.get("sub_confidence", 0.0)
     # The classifier is over-confident on messages that are only a date/place ("<DATE>" -> weather 99%):
-    # its opinion counts only if the message has a real word (3+ letters) besides the places and dates.
-    has_real_word = any(len(w) >= 3 for w in re.findall(r"\w+", mask(state["text"], state.get("places", []),
-                                                                       state.get("dates", [])).replace("<LOC>", "").replace("<DATE>", "")))
+    # its opinion counts only if the message has a real word (3+ letters, not a filler like "non") besides the
+    # places and dates.
+    rest = mask(state["text"], state.get("places", []), state.get("dates", [])).replace("<LOC>", "").replace("<DATE>", "")
+    has_real_word = any(len(w) >= 3 and w.lower() not in FILLER_WORDS for w in re.findall(r"\w+", rest))
     clear_new_subject = sub is not None and conf >= CONFIDENT and sub != topic and has_real_word
     travel = state.get("is_travel") is not False      # None (filter failed) counts as travel
 
     # ---- step 2: the 3 rules ----
     # Fix 1 (temporary, see docs/open_issues.md #1): A and B do NOT look at the travel filter. It sees the
-    # message alone, and continuations like "ghodwa" or "la, ba3d ghodwa" make no sense alone (-> OTHER).
+    # message alone, and continuations like "tomorrow" or "no, the day after" make no sense alone (-> OTHER).
     if pending and answers(pending, values):
         reason = f"A: answer to our question ({pending['slot']})"
         pending = None

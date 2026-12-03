@@ -4,7 +4,7 @@
     2. build the prompt   instructions + few-shot examples + the conversation + DEFAULTS + DATA (as JSON text)
     3. Mistral writes     streamed (the app shows the words while they are written)
     4. check              numbers: every number in the reply must exist in the data -> otherwise REPLACE (user's choice)
-                          language: fastText on the reply -> only FLAGGED in reply_checks (user's choice)
+                          language: lid.176 on the reply -> only FLAGGED in reply_checks (user's choice)
     5. fallback           a generic "data card" (the key facts as short lines) if Mistral fails or invents a number
 """
 import copy
@@ -27,7 +27,7 @@ If DEFAULTS is not empty, say what you assumed (for example "departing from Tuni
 Climate data is a monthly average, not a forecast for that exact day.
 Never add a translation or anything in brackets."""
 
-# Solved examples (DATA -> answer). Tunisian answers to be validated by the user.
+# Solved examples (DATA -> answer): two per language, found and not found.
 FEW_SHOT = [
     ("Conversation: flights to paris friday\nDEFAULTS: {\"origin\": \"Tunis\"}\n"
      "DATA: {\"origin\": \"Tunis\", \"destination\": \"Paris\", \"date\": \"2026-11-27\", \"found\": true, \"flights\": ["
@@ -40,15 +40,16 @@ FEW_SHOT = [
      "\"reason\": \"no hotel under 50 TND per night\", \"cheapest_tnd\": 145}",
      "Je n'ai trouvé aucun hôtel à Tozeur à moins de 50 TND la nuit pour le 1er décembre : le moins cher commence à "
      "145 TND la nuit. J'ai compté une seule nuit, dites-moi si vous restez plus longtemps."),
-    ("Conversation: ta9es f jerba fi juillet?\nDEFAULTS: {}\n"
+    ("Conversation: météo à djerba en juillet ?\nDEFAULTS: {}\n"
      "DATA: {\"found\": true, \"city\": \"Djerba\", \"date\": \"2026-07-15\", \"temp_min\": 24, \"temp_max\": 33, "
      "\"condition\": \"sunny\", \"rain_days\": 0, \"sea_temp\": 26, \"note\": \"monthly climate average, not a day forecast\"}",
-     "Fi Jerba fi juillet el jaw s5oun w mchammes: bin 24 w 33 daraja, w el bhar 26 daraja, w ma fammech mtar. "
-     "Hedha mo3adel mta3 el chhar, mouch météo mta3 nhar bidou."),
-    ("Conversation: fama tayara men jerba l brussel nhar el jem3a?\nDEFAULTS: {}\n"
+     "À Djerba en juillet, il fait chaud et ensoleillé : entre 24 et 33 °C, la mer est à 26 °C et il ne pleut pas. "
+     "C'est une moyenne du mois, pas une prévision pour un jour précis."),
+    ("Conversation: any flight from djerba to brussels on friday?\nDEFAULTS: {}\n"
      "DATA: {\"origin\": \"Djerba\", \"destination\": \"Brussels\", \"date\": \"2026-11-27\", \"found\": false, "
      "\"reason\": \"this route only flies in summer (April to October)\"}",
-     "Ma fammech tayarat bin Jerba w Brussel nhar el jem3a: el ligne hedhi temchi ken fel sif, men avril l octobre."),
+     "There are no flights between Djerba and Brussels on Friday, November 27: this route only flies in summer, "
+     "from April to October."),
 ]
 
 
@@ -68,21 +69,20 @@ def prepare_data(result):
 
 # ---------- 4. the numbers check ----------
 
-# A number in the reply: 2+ digits may touch letters ("165dt"), but a SINGLE digit touching letters is an Arabizi
-# letter ("3la", "7aja", "9adech") and is ignored. "1 285" / "1,285" are read as 1285.
-REPLY_NUMBER = re.compile(r"(?<![A-Za-z\d])(\d{1,3}(?:[   ,.]\d{3})+|\d+(?:[.,]\d+)?)(?![A-Za-z]|\d)"
-                          r"|(?<![A-Za-z\d])(\d{2,})(?=[A-Za-z])")
+# A number in the reply, even stuck to letters after it ("165dt", "5km", "3pm"). Digits glued to letters BEFORE
+# them are codes, not amounts ("TU721", "A320"). "1 285" / "1,285" are read as 1285.
+REPLY_NUMBER = re.compile(r"(?<![A-Za-z\d])(\d{1,3}(?:[\u00a0\u202f ,.]\d{3})+|\d+(?:[.,]\d+)?)(?!\d)")
 
 
 def _as_number(text):
-    text = text.replace(" ", " ").replace(" ", " ")
+    text = text.replace("\u00a0", " ").replace("\u202f", " ")      # non-breaking spaces (French "1 285")
     if re.fullmatch(r"\d{1,3}(?:[ ,.]\d{3})+", text):              # thousands separators
         return float(re.sub(r"[ ,.]", "", text))
     return float(text.replace(",", "."))
 
 
 def numbers_in_reply(reply):
-    return {_as_number(a or b) for a, b in REPLY_NUMBER.findall(reply)}
+    return {_as_number(n) for n in REPLY_NUMBER.findall(reply)}
 
 
 def allowed_numbers(*sources):
@@ -107,18 +107,18 @@ def allowed_numbers(*sources):
 # ---------- 5. the fallback: a generic data card ----------
 
 LABELS = {   # a few common keys translated; other keys are shown as they are
-    "price_tnd": {"en": "price", "fr": "prix", "tn_latin": "soum"},
-    "price_per_night_tnd": {"en": "per night", "fr": "par nuit", "tn_latin": "lel lila"},
-    "total_tnd": {"en": "total", "fr": "total", "tn_latin": "el kol"},
-    "departure": {"en": "departure", "fr": "départ", "tn_latin": "te5rej"},
-    "arrival": {"en": "arrival", "fr": "arrivée", "tn_latin": "tousel"},
-    "temp_min": {"en": "min", "fr": "min", "tn_latin": "a9al"},
-    "temp_max": {"en": "max", "fr": "max", "tn_latin": "akther"},
-    "reason": {"en": "reason", "fr": "raison", "tn_latin": "sbeb"},
+    "price_tnd": {"en": "price", "fr": "prix"},
+    "price_per_night_tnd": {"en": "per night", "fr": "par nuit"},
+    "total_tnd": {"en": "total", "fr": "total"},
+    "departure": {"en": "departure", "fr": "départ"},
+    "arrival": {"en": "arrival", "fr": "arrivée"},
+    "temp_min": {"en": "min", "fr": "min"},
+    "temp_max": {"en": "max", "fr": "max"},
+    "reason": {"en": "reason", "fr": "raison"},
 }
 CARD_TITLE = {
-    True: {"en": "Here is what I found:", "fr": "Voici ce que j'ai trouvé :", "tn_latin": "Hedha elli l9itou:"},
-    False: {"en": "Sorry, I found nothing:", "fr": "Désolé, je n'ai rien trouvé :", "tn_latin": "Samahni, ma l9it chay:"},
+    True: {"en": "Here is what I found:", "fr": "Voici ce que j'ai trouvé :"},
+    False: {"en": "Sorry, I found nothing:", "fr": "Désolé, je n'ai rien trouvé :"},
 }
 
 

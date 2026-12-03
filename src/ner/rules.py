@@ -2,14 +2,14 @@
 
 The NER model (src/ner/extract.py) only says WHERE the places and dates are. These rules say WHAT they mean:
 
-    extract_slots("nheb billet men tunis l jarba ba3d ghodwa l 2 nfar b 300 dt")
-    -> places:     tunis -> Tunis (origin), jarba -> Djerba (destination)
-       dates:      ba3d ghodwa -> 2026-11-23
+    extract_slots("billet de tunis à jerba après-demain pour 2 personnes, 300 dt")
+    -> places:     tunis -> Tunis (origin), jerba -> Djerba (destination)
+       dates:      après-demain -> 2026-11-23
        counts:     people = 2
        currencies: TND, amount 300
 
-Places can be cities (places.json), countries or regions (countries.json: "fransa" -> France,
-"orouba" -> Schengen area); each place gets a "kind" (city / country / region).
+Places can be cities (places.json), countries or regions (countries.json: "Italie" -> Italy,
+"Europe" -> Schengen area); each place gets a "kind" (city / country / region).
 
 Strategy for everything: clean the text -> exact lookup in our lexicons -> fuzzy match -> if unsure, mark it
 "ask" so the chatbot asks the user; if nothing is found, the chatbot asks for the missing information.
@@ -125,9 +125,9 @@ def find_country_words(text):
     return found
 
 
-ORIGIN_WORDS = {"men", "mel", "mn", "from", "de", "du", "d", "depuis"}
-DEST_WORDS = {"l", "lel", "to", "a", "pour", "vers", "ila", "towards"}
-IN_WORDS = {"f", "fi", "fel", "in", "en", "at", "au", "aux", "dans"}
+ORIGIN_WORDS = {"from", "de", "du", "d", "depuis"}
+DEST_WORDS = {"to", "a", "pour", "vers", "towards"}
+IN_WORDS = {"in", "en", "at", "au", "aux", "dans"}
 
 
 def place_roles(text, places):
@@ -152,32 +152,29 @@ def place_roles(text, places):
 
 # ============================================================================ dates
 
-DATE_INDEX = {}                                       # cleaned phrase -> rule, all 3 languages together
+DATE_INDEX = {}                                       # cleaned phrase -> rule, both languages together
 for _lang in LANGS:
     for _phrase, (_s, _e, _rule) in build_date_index(_lang).items():
         DATE_INDEX.setdefault(clean(_phrase), _rule)
         DATE_INDEX.setdefault(clean(_phrase[_s:_e]), _rule)
 
-TIME_OF_DAY = {"morning", "afternoon", "evening", "night", "matin", "apres", "midi", "soir", "nuit", "soiree",
-               "sbe7", "sbah", "3chiya", "l3chiya", "lil", "ellil", "fel", "fi", "el"}   # "ghodwa fel lil" -> ghodwa
+TIME_OF_DAY = {"morning", "afternoon", "evening", "night", "matin", "apres", "midi", "soir", "nuit", "soiree"}
+                                                      # "demain matin" -> demain
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8,
-                "neuf": 9, "dix": 10, "wa7ed": 1, "zouz": 2, "thletha": 3, "tletha": 3, "arba3a": 4, "khamsa": 5,
-                "sitta": 6, "sab3a": 7, "thmanya": 8, "tes3a": 9, "3achra": 10}
+                "neuf": 9, "dix": 10}
 MONTHS = {}                                           # cleaned month word -> month number, all languages
 from src.data_gen.fill_templates import DATES as _DATES   # noqa: E402
 for _lang in LANGS:
     for _i, _m in enumerate(_DATES["months"][_lang]):
         MONTHS[clean(_m)] = _i + 1
-for _i, _m in enumerate(_DATES["months_tn_dialect_variants"]):
-    MONTHS.setdefault(clean(_m), _i + 1)
 
-SOON = {"this week", "cette semaine", "el jem3a hedhi", "had el jem3a", "les prochains jours",
-        "the next few days", "next few days", "ces jours", "prochainement", "soon"}
+SOON = {"this week", "cette semaine", "les prochains jours", "the next few days", "next few days", "ces jours",
+        "prochainement", "soon"}
 # Fixed-date holidays only. Ramadan / Eid move every year (Islamic calendar): not guessed, the bot asks.
-HOLIDAYS = {"christmas": (12, 25), "noel": (12, 25), "new year": (1, 1), "nouvel an": (1, 1), "ras el 3am": (1, 1)}
-SEASONS = {"summer": 7, "ete": 7, "sif": 7, "winter": 1, "hiver": 1, "chta": 1,
-           "spring": 4, "printemps": 4, "rbi3": 4, "autumn": 10, "fall": 10, "automne": 10, "5rif": 10}
+HOLIDAYS = {"christmas": (12, 25), "noel": (12, 25), "new year": (1, 1), "nouvel an": (1, 1)}
+SEASONS = {"summer": 7, "ete": 7, "winter": 1, "hiver": 1, "spring": 4, "printemps": 4,
+           "autumn": 10, "fall": 10, "automne": 10}
 
 
 def to_number(word):
@@ -232,25 +229,25 @@ def normalize_date(text, today=None):
         if form in DATE_INDEX:                                               # 1) our lexicon
             d, precision = resolve_rule(DATE_INDEX[form], today)
             return {"date": d.isoformat(), "precision": precision, "how": "lexicon"}
-    if m := re.fullmatch(r"(?:ba3d|dans|in) (\w+) (iyem|ayem|jours|days|jem3at|semaines|weeks|chhour|mois|months)", short):
-        n = to_number(m.group(1))                                            # 2) "ba3d 3 iyem", "dans trois jours"
+    if m := re.fullmatch(r"(?:dans|in) (\w+) (jours|days|semaines|weeks|mois|months)", short):
+        n = to_number(m.group(1))                                            # 2) "in 3 days", "dans trois jours"
         if n:
             unit = m.group(2)
-            d = today + timedelta(days=n) if unit in ("iyem", "ayem", "jours", "days") else \
-                today + timedelta(weeks=n) if unit in ("jem3at", "semaines", "weeks") else add_months(today, n)
+            d = today + timedelta(days=n) if unit in ("jours", "days") else \
+                today + timedelta(weeks=n) if unit in ("semaines", "weeks") else add_months(today, n)
             return {"date": d.isoformat(), "precision": "day", "how": "rule"}
-    if m := re.fullmatch(r"(fin|a5er|late|end of|debut|awel|early|beginning of) (\w+)", short):
-        month = MONTHS.get(m.group(2))                                       # 3) "fin avril", "a5er avril"
+    if m := re.fullmatch(r"(fin|late|end of|debut|early|beginning of) (\w+)", short):
+        month = MONTHS.get(m.group(2))                                       # 3) "fin avril", "late april"
         if month:
-            day = 3 if m.group(1) in ("debut", "awel", "early", "beginning of") else 25
+            day = 3 if m.group(1) in ("debut", "early", "beginning of") else 25
             return {"date": next_date(today, month, day).isoformat(), "precision": "period", "how": "rule"}
-    if plain in SOON or short in SOON:                                       # 4) "this week", "el jem3a hedhi"
+    if plain in SOON or short in SOON:                                       # 4) "this week", "cette semaine"
         return {"date": today.isoformat(), "precision": "week", "how": "rule"}
     if plain in HOLIDAYS:                                                    # fixed-date holidays only
         month, day = HOLIDAYS[plain]
         return {"date": next_date(today, month, day).isoformat(), "precision": "day", "how": "rule"}
-    if m := re.fullmatch(r"(?:nhar|le|the|on the) (\d{1,2})(?:st|nd|rd|th|er)?", plain):
-        day = int(m.group(1))                                                # day only: "le 5", "nhar 5", "the 5th"
+    if m := re.fullmatch(r"(?:le|the|on the) (\d{1,2})(?:st|nd|rd|th|er)?", plain):
+        day = int(m.group(1))                                                # day only: "le 5", "the 5th"
         if 1 <= day <= 31:
             month = today.month if day >= today.day else (today.month % 12) + 1
             year = today.year if (month >= today.month) else today.year + 1
@@ -258,11 +255,11 @@ def normalize_date(text, today=None):
             return {"date": date(year, month, day).isoformat(), "precision": "day", "how": "rule"}
     words = plain.split()
     season = next((SEASONS[w] for w in words if w in SEASONS), None)
-    if season and len(words) <= 3:                                           # 5) "sif ejjey", "el chta hedhi"
+    if season and len(words) <= 3:                                           # 5) "next summer", "l'hiver prochain"
         return {"date": next_date(today, season, 1).isoformat(), "precision": "season", "how": "rule"}
     keys = [k for k in DATE_INDEX if len(k) >= 4]
     phrase, score = max(best_match(plain, keys), best_match(short, keys), key=lambda t: t[1])
-    if score >= ACCEPT:                                                      # 6) typos: "ghodwaa", "8odwaa"
+    if score >= ACCEPT:                                                      # 6) typos: "tomorow", "demian"
         d, precision = resolve_rule(DATE_INDEX[phrase], today)
         return {"date": d.isoformat(), "precision": precision, "how": "fuzzy"}
     parsed = dateparser.parse(text, languages=["fr", "en"],                  # 7) general French / English dates
@@ -272,7 +269,7 @@ def normalize_date(text, today=None):
     return None
 
 
-RELATIVE_DATE_RE = re.compile(r"\b(?:ba3d|dans|in) \w+ (?:iyem|ayem|jours|days|jem3at|semaines|weeks|chhour|mois|months)\b")
+RELATIVE_DATE_RE = re.compile(r"\b(?:dans|in) \w+ (?:jours|days|semaines|weeks|mois|months)\b")
 
 
 def _midnight(d):
@@ -338,27 +335,27 @@ def find_currencies(text, countries=()):
 # ============================================================================ counts and airlines
 
 UNITS = {
-    "nights": {"nuit", "nuits", "night", "nights", "lila", "lyeli", "liali", "leyla"},
-    "days": {"jour", "jours", "day", "days", "ayem", "iyem", "youm", "nhar"},
-    "people": {"personne", "personnes", "people", "persons", "person", "adultes", "adults", "nfar", "nas", "ashkhas"},
+    "nights": {"nuit", "nuits", "night", "nights"},
+    "days": {"jour", "jours", "day", "days"},
+    "people": {"personne", "personnes", "people", "persons", "person", "adultes", "adults"},
     "kg": {"kg", "kilo", "kilos", "kilogrammes", "kilograms"},
 }
 
 
 def find_counts(text):
-    """-> {"nights": 3, "people": 2, ...} from 'number + unit' (or 'a7na N' = we are N)."""
+    """-> {"nights": 3, "people": 2, ...} from 'number + unit' (or 'we are N' / 'on est N')."""
     tokens = [clean(m.group()) for m in WORD_RE.finditer(text)]
     counts = {}
     for i, tok in enumerate(tokens):
         n = to_number(tok)
         if n is None:
             continue
-        if i + 1 < len(tokens):                      # "3 lyeli": the unit is the next word
+        if i + 1 < len(tokens):                      # "3 nights": the unit is the next word
             for unit, words in UNITS.items():
                 if tokens[i + 1] in words:
                     counts.setdefault(unit, n)
-        before = tokens[max(0, i - 2):i]                # "a7na 4", "on est 3", "we are 3", even at the end
-        if before[-1:] == ["a7na"] or " ".join(before) in ("on est", "we are"):
+        before = tokens[max(0, i - 2):i]                # "on est 3", "we are 3", even at the end of the message
+        if " ".join(before) in ("on est", "we are"):
             counts.setdefault("people", n)
     return counts
 
@@ -416,12 +413,12 @@ def extract_slots(text, today=None, entities=None):
 if __name__ == "__main__":                 # quick manual check:  python -m src.ner.rules
     import json
     TODAY = date(2026, 11, 21)
-    for msg in ["nheb billet men tunis l jarba ba3d ghodwa l 2 nfar b 300 dt",
+    for msg in ["billet de tunis à jerba après-demain pour 2 personnes, 300 dt",
                 "vol djrba paris dmain matin",
                 "Je veux changer 500 eurooo en dinars tunisiens",
                 "how much is a hotel in Montreal for 3 nights, around 200 dollars?",
-                "fama bac men sfax l kerkennah ba3d 3 iyem?",
-                "s5ouna f tamerza fi a5er avril?",
+                "is there a ferry from sfax to kerkennah in 3 days?",
+                "weather in tamerza late april?",
                 "baggage allowance with tunisaire, my bag is 25 kg"]:
         print(msg)
         print("   ", json.dumps(extract_slots(msg, today=TODAY), ensure_ascii=False))

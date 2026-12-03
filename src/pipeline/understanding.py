@@ -2,7 +2,7 @@
 
 A small graph (subgraph) of 4 nodes, each a thin wrapper around a function built and measured earlier:
 
-             +--> language       (fastText, Module 1) -------------------------------+
+             +--> language       (lid.176, Module 1) --------------------------------+
     START ---+--> entities       (XLM-R NER + rules, Module 4) --> classifier (MLP) -+--> END
              +--> travel_filter  (Mistral, Module 2, prompt v3) ---------------------+
 
@@ -113,8 +113,8 @@ if __name__ == "__main__":
     understanding = build_understanding()
     print(understanding.get_graph().draw_mermaid())
     ctx = Context(today=date(2026, 11, 24))
-    for msg in ["9adech el billet men tunis l jarba nhar el jem3a?", "what is the visa process to europe?",
-                "merci barcha", "w f sousse?"]:
+    for msg in ["combien coûte le billet de tunis à jerba vendredi ?", "what is the visa process to europe?",
+                "merci beaucoup", "and in sousse?"]:
         t = time.perf_counter()
         s = understanding.invoke(new_turn(msg), context=ctx)
         print(f"\n{msg}   ({time.perf_counter() - t:.2f} s in total)")

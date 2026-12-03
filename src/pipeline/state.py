@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Literal, Optional, TypedDict
 
-Lang = Literal["en", "fr", "tn_latin"]
+Lang = Literal["en", "fr"]
 
 # Which agent the Supervisor sends the message to (stage 2)
 Route = Literal["flights", "hotels", "destination", "money", "local_transport",
@@ -31,7 +31,7 @@ def merge_timings(old, new):
 # ---------- small typed pieces (documentation for the editor; not checked at runtime) ----------
 
 class Place(TypedDict):
-    text: str                  # as the user wrote it: "jarba"
+    text: str                  # as the user wrote it: "jerba"
     canonical: Optional[str]   # our name: "Djerba" (None = unknown)
     kind: Optional[str]        # city | country | region
     role: str                  # origin | destination | location
@@ -39,7 +39,7 @@ class Place(TypedDict):
 
 
 class DateSlot(TypedDict):
-    text: str                  # "ba3d ghodwa"
+    text: str                  # "the day after tomorrow"
     date: Optional[str]        # "2026-11-26" (None = not understood)
     precision: str             # day | week | weekend | month | season | period
 
@@ -73,7 +73,7 @@ class ChatState(TypedDict, total=False):
     text: str                                  # the user's message
 
     # -- message card, stage 1 (each part written by its own Understanding node) --
-    lang: Optional[Lang]                       # fastText (Module 1)
+    lang: Optional[Lang]                       # lid.176 (Module 1)
     lang_confidence: float
     places: list[Place]                        # XLM-R NER + rules (Module 4)
     dates: list[DateSlot]

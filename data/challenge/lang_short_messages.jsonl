@@ -1,0 +1,40 @@
+{"lang": "en", "text": "hello", "note": "greeting"}
+{"lang": "en", "text": "hi", "note": "greeting"}
+{"lang": "en", "text": "hey there", "note": "greeting"}
+{"lang": "en", "text": "good morning", "note": "greeting"}
+{"lang": "en", "text": "how are you?", "note": "small talk"}
+{"lang": "en", "text": "what can you do?", "note": "small talk"}
+{"lang": "en", "text": "thanks", "note": "thanks"}
+{"lang": "en", "text": "thank you so much", "note": "thanks"}
+{"lang": "en", "text": "yes please", "note": "short reply"}
+{"lang": "en", "text": "no thanks", "note": "short reply"}
+{"lang": "en", "text": "bye", "note": "goodbye"}
+{"lang": "en", "text": "see you later", "note": "goodbye"}
+{"lang": "en", "text": "tomorrow", "note": "answer to a clarifying question"}
+{"lang": "en", "text": "next week", "note": "answer to a clarifying question"}
+{"lang": "en", "text": "we are 2", "note": "answer to a clarifying question"}
+{"lang": "en", "text": "from tunis", "note": "answer to a clarifying question"}
+{"lang": "en", "text": "flight to paris", "note": "keyword style"}
+{"lang": "en", "text": "cheap hotel djerba", "note": "keyword style"}
+{"lang": "en", "text": "weather tomorrow?", "note": "keyword style"}
+{"lang": "en", "text": "car rental sousse", "note": "keyword style"}
+{"lang": "fr", "text": "bonjour", "note": "greeting"}
+{"lang": "fr", "text": "salut", "note": "greeting"}
+{"lang": "fr", "text": "bonsoir", "note": "greeting"}
+{"lang": "fr", "text": "coucou", "note": "greeting"}
+{"lang": "fr", "text": "ça va ?", "note": "small talk"}
+{"lang": "fr", "text": "tu peux m'aider ?", "note": "small talk"}
+{"lang": "fr", "text": "merci", "note": "thanks"}
+{"lang": "fr", "text": "merci beaucoup", "note": "thanks"}
+{"lang": "fr", "text": "oui stp", "note": "short reply"}
+{"lang": "fr", "text": "non merci", "note": "short reply"}
+{"lang": "fr", "text": "au revoir", "note": "goodbye"}
+{"lang": "fr", "text": "bonne journée", "note": "goodbye"}
+{"lang": "fr", "text": "demain", "note": "answer to a clarifying question"}
+{"lang": "fr", "text": "la semaine prochaine", "note": "answer to a clarifying question"}
+{"lang": "fr", "text": "on est 2", "note": "answer to a clarifying question"}
+{"lang": "fr", "text": "depuis tunis", "note": "answer to a clarifying question"}
+{"lang": "fr", "text": "vol pour paris", "note": "keyword style"}
+{"lang": "fr", "text": "hotel pas cher djerba", "note": "keyword style"}
+{"lang": "fr", "text": "météo demain ?", "note": "keyword style"}
+{"lang": "fr", "text": "location voiture sousse", "note": "keyword style"}

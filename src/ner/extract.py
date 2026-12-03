@@ -1,10 +1,10 @@
 """Module 4 - NER (places and dates) with the fine-tuned XLM-RoBERTa model, as used by the chatbot.
 
     from src.ner.extract import extract_entities
-    extract_entities("nheb billet men tunis l Paris ghodwa")
-    -> [{"text": "tunis", "label": "LOC", "start": 16, "end": 21},
-        {"text": "Paris", "label": "LOC", "start": 24, "end": 29},
-        {"text": "ghodwa", "label": "DATE", "start": 30, "end": 36}]
+    extract_entities("flight from tunis to Paris tomorrow")
+    -> [{"text": "tunis", "label": "LOC", "start": 12, "end": 17},
+        {"text": "Paris", "label": "LOC", "start": 21, "end": 26},
+        {"text": "tomorrow", "label": "DATE", "start": 27, "end": 35}]
 
 The model is trained on Google Colab with notebooks/04_ner_xlmr_colab.ipynb and unzipped into models/ner_xlmr/
 (not stored in git). It works on the ORIGINAL text (not lowercased: XLM-R is case-sensitive).
@@ -68,9 +68,9 @@ def extract_entities(text: str) -> list[dict]:
 
 if __name__ == "__main__":                 # quick manual check:  python -m src.ner.extract
     import time
-    for msg in ["nheb billet men tunis l Paris ghodwa", "Quel temps fait-il à La Marsa le 20 décembre ?",
-                "flight from Tunis to Kerkennah next Friday", "9adech el euro bel dinar ?",
-                "fama louage men kasserine l soussa ba3d ghodwa?"]:
+    for msg in ["flight from tunis to Paris tomorrow", "Quel temps fait-il à La Marsa le 20 décembre ?",
+                "flight from Tunis to Kerkennah next Friday", "combien vaut l'euro en dinars ?",
+                "un louage de kasserine à sousse après-demain ?"]:
         start = time.perf_counter()
         ents = extract_entities(msg)
         print(f"{(time.perf_counter() - start) * 1000:6.0f} ms | {msg}\n          -> {[(e['text'], e['label']) for e in ents]}")

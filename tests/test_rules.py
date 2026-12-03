@@ -15,25 +15,28 @@ from conftest import TODAY      # Wednesday 25 November 2026
 # ---------- places ----------
 
 @pytest.mark.parametrize("text, canonical, kind", [         # parametrize = the same test run once per line
-    ("jarba", "Djerba", "city"),
     ("Djerba", "Djerba", "city"),
     ("jerba", "Djerba", "city"),
     ("tunis", "Tunis", "city"),
-    ("fransa", "France", "country"),
     ("france", "France", "country"),
-    ("orouba", "Schengen area", "region"),
+    ("italie", "Italy", "country"),                           # French name of the country
     ("l'europe", "Schengen area", "region"),                  # the article is removed
-    ("el khalij", "Gulf", "region"),
+    ("le golfe", "Gulf", "region"),
+    ("gulf countries", "Gulf", "region"),
 ])
 def test_known_place_spellings(text, canonical, kind):
     p = normalize_place(text)
     assert (p["canonical"], p["kind"], p["status"]) == (canonical, kind, "ok")
 
 
-@pytest.mark.parametrize("text, guess", [("frnace", "France"), ("touens", "Tunis")])
+@pytest.mark.parametrize("text, guess", [("frnace", "France"), ("sousee", "Sousse")])
 def test_close_typo_is_asked_not_guessed(text, guess):
     p = normalize_place(text)                                  # similarity 0.80-0.85: ask the user
     assert p["status"] == "ask" and p["canonical"] == guess
+
+
+def test_clear_typo_is_accepted():
+    assert normalize_place("hamamet")["canonical"] == "Hammamet"   # similarity >= 0.85
 
 
 def test_la_marsa_is_not_confused_with_marseille():
@@ -46,7 +49,7 @@ def test_unknown_place():
 
 def test_country_safety_net_finds_country_and_region_words():
     assert find_country_words("visa process to europe")[0]["canonical"] == "Schengen area"
-    assert find_country_words("chnowa el visa l torkia")[0]["canonical"] == "Turkey"
+    assert find_country_words("quel visa pour la turquie ?")[0]["canonical"] == "Turkey"
 
 
 def test_country_safety_net_skips_airline_names():
@@ -57,20 +60,21 @@ def test_country_safety_net_skips_airline_names():
 # ---------- dates (today = Wednesday 25 November 2026) ----------
 
 @pytest.mark.parametrize("text, iso, how", [
-    ("ghodwa", "2026-11-26", "lexicon"),
-    ("ba3d ghodwa", "2026-11-27", "lexicon"),
-    ("demain matin", "2026-11-26", "lexicon"),               # time of day is dropped
     ("tomorrow", "2026-11-26", "lexicon"),
-    ("nhar el jem3a", "2026-11-27", "lexicon"),               # next Friday
-    ("ba3d 3 iyem", "2026-11-28", "rule"),
+    ("the day after tomorrow", "2026-11-27", "lexicon"),
+    ("après-demain", "2026-11-27", "lexicon"),
+    ("demain matin", "2026-11-26", "lexicon"),               # time of day is dropped
+    ("next friday", "2026-11-27", "lexicon"),
+    ("vendredi", "2026-11-27", "lexicon"),                    # a bare weekday = the next one
+    ("in 3 days", "2026-11-28", "rule"),
     ("dans trois jours", "2026-11-28", "rule"),
     ("fin avril", "2027-04-25", "rule"),                      # April has passed this year -> next year
-    ("a5er avril", "2027-04-25", "rule"),
+    ("late april", "2027-04-25", "rule"),
     ("christmas", "2026-12-25", "rule"),
     ("le 5", "2026-12-05", "rule"),                           # the 5th has passed this month -> next month
-    ("nhar 30", "2026-11-30", "rule"),
+    ("the 30th", "2026-11-30", "rule"),
     ("this week", "2026-11-25", "rule"),
-    ("ghodwaa", "2026-11-26", "fuzzy"),                       # typo
+    ("tomorow", "2026-11-26", "fuzzy"),                       # typo
 ])
 def test_dates_become_iso(text, iso, how):
     d = normalize_date(text, TODAY)
@@ -85,7 +89,7 @@ def test_unknown_dates_are_not_guessed(text):
 # ---------- currencies, counts, airlines ----------
 
 def test_exchange_question_gives_from_and_to_currency_with_amount():
-    cur = find_currencies("9adech ysawi 200 euro b dinar?")
+    cur = find_currencies("how much is 200 euros in dinars?")
     assert [(c["code"], c["amount"]) for c in cur] == [("EUR", 200.0), ("TND", None)]
 
 
@@ -100,16 +104,15 @@ def test_ambiguous_dollar_follows_the_country_of_the_place():
 
 
 def test_amount_written_in_words():
-    assert find_currencies("zouz dinar")[0]["amount"] == 2
+    assert find_currencies("deux dinars")[0]["amount"] == 2
 
 
 @pytest.mark.parametrize("text, counts", [
-    ("3 lyeli", {"nights": 3}),
-    ("zouz nfar", {"people": 2}),
-    ("2 nfar w 5 nights", {"people": 2, "nights": 5}),
+    ("3 nuits", {"nights": 3}),
+    ("deux personnes", {"people": 2}),
+    ("2 people and 5 nights", {"people": 2, "nights": 5}),
     ("my bag is 25 kg", {"kg": 25}),
-    ("a7na 4 fel safra", {"people": 4}),
-    ("a7na 4", {"people": 4}),                                # the number ends the message (bug fixed)
+    ("we are 4", {"people": 4}),                              # the number ends the message (bug fixed)
     ("on est 3", {"people": 3}),                              # two-word phrases (bug fixed)
     ("we are three, hotel in sousse", {"people": 3}),
 ])
@@ -119,7 +122,7 @@ def test_counts(text, counts):
 
 def test_airlines_with_typo_and_two_airlines():
     assert find_airlines("baggage allowance with tunisaire") == ["Tunisair"]
-    assert find_airlines("nouvelair w tunisair") == ["Nouvelair", "Tunisair"]
+    assert find_airlines("nouvelair or tunisair") == ["Nouvelair", "Tunisair"]
 
 
 # ---------- everything together, with hand-written NER entities ----------
@@ -133,9 +136,9 @@ def entities(text, locs=(), dates=()):
     return out
 
 
-def test_extract_slots_full_tunisian_request():
-    text = "nheb billet men tunis l jarba ba3d ghodwa l 2 nfar b 300 dt"
-    s = extract_slots(text, TODAY, entities(text, locs=["tunis", "jarba"], dates=["ba3d ghodwa"]))
+def test_extract_slots_full_request():
+    text = "billet de tunis à jerba après-demain pour 2 personnes, 300 dt"
+    s = extract_slots(text, TODAY, entities(text, locs=["tunis", "jerba"], dates=["après-demain"]))
     assert [(p["canonical"], p["role"]) for p in s["places"]] == [("Tunis", "origin"), ("Djerba", "destination")]
     assert s["dates"][0]["date"] == "2026-11-27"
     assert s["counts"] == {"people": 2}
@@ -155,11 +158,11 @@ def test_extract_slots_country_found_by_the_safety_net_when_ner_finds_nothing():
 
 
 def test_extract_slots_relative_date_found_by_the_safety_net():
-    s = extract_slots("fama bac ba3d 3 iyem?", TODAY, entities=[])
+    s = extract_slots("un bateau dans 3 jours ?", TODAY, entities=[])
     assert s["dates"][0]["date"] == "2026-11-28"
 
 
 def test_extract_slots_doubtful_place_goes_to_to_confirm():
-    text = "nheb nemchi l touens"
-    s = extract_slots(text, TODAY, entities(text, locs=["touens"]))
-    assert s["to_confirm"] == ["touens"]
+    text = "I want to go to sousee"
+    s = extract_slots(text, TODAY, entities(text, locs=["sousee"]))
+    assert s["to_confirm"] == ["sousee"]

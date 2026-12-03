@@ -14,14 +14,7 @@ from langgraph.runtime import Runtime
 from src.llm.ollama_client import chat_stream
 from src.pipeline.state import ChatState, Context
 
-LANGUAGE_NAMES = {
-    "en": "English",
-    "fr": "French",
-    "tn_latin": "Tunisian Arabic written in Latin letters with digits for Arabic sounds (Arabizi), "
-                "never Arabic script, never Modern Standard Arabic",
-}
-
-SAME_LANGUAGE = "the same language as the user's message (English, French, or Tunisian Arabizi in Latin letters)"
+LANGUAGE_NAMES = {"en": "English", "fr": "French"}
 
 CHAT_PROMPT = """You are the assistant of a travel agency chatbot. You can help with flights, hotels, local transport,
 weather at a destination, things to do, visas, currency exchange, trip budgets and payment.
@@ -32,14 +25,16 @@ Reply in {language}, in one or two short sentences:
 - unclear message: ask them to say what they need for their trip.
 Never add a translation or anything in brackets."""
 
-# Few-shot: solved examples shown as past turns, so Mistral copies the style (Tunisian replies approved by the user).
+# Few-shot: solved examples shown as past turns, so Mistral copies the style
+# (one greeting, one thanks, one off-topic and one unclear message in each language).
 FEW_SHOT = [
-    ("salam", "Aslema! Ana l'assistant mta3 safar, kifech najjem n3awnek?"),
-    ("merci barcha", "Bla jmil! Ken t7eb 7aja okhra 3al safra, ana houni."),
-    ("chkoun rba7 el match?", "Samahni, najjem n3awnek ken fel safar: tayarat, hotelet, visa, ta9es..."),
-    ("chnowa?", "Ma fhemtekch mli7. Chnowa t7eb ta3ref 3la safrtek?"),
     ("hello", "Hello! I'm your travel assistant. How can I help with your trip?"),
     ("merci !", "Avec plaisir ! Avez-vous une autre question pour votre voyage ?"),
+    ("who won the match yesterday?", "Sorry, I can only help with travel: flights, hotels, visas, weather and more."),
+    ("c'est quoi la capitale du Japon ?",
+     "Désolé, je ne peux vous aider que pour vos voyages : vols, hôtels, visas, météo..."),
+    ("what?", "I didn't quite understand. What would you like to know about your trip?"),
+    ("quoi ?", "Je n'ai pas bien compris. Que souhaitez-vous savoir pour votre voyage ?"),
 ]
 
 SITUATIONS = {
@@ -50,7 +45,6 @@ SITUATIONS = {
 FALLBACK = {
     "en": "I'm your travel assistant. How can I help with your trip?",
     "fr": "Je suis votre assistant de voyage. Comment puis-je vous aider pour votre voyage ?",
-    "tn_latin": "Ana l'assistant mta3 safar. Kifech najjem n3awnek fi safrtek?",
 }
 
 
@@ -58,10 +52,8 @@ def chat_agent_node(state: ChatState, runtime: Runtime[Context]):
     t = time.perf_counter()
     lang = state.get("conv_lang") or "en"
     situation = SITUATIONS["unclear" if "unclear" in state.get("route_reason", "") else "other"]
-    # fastText is unsure on one-word greetings ("salam" -> fr 55%). On the FIRST message there is no conversation
-    # language to fall back on, so we let Mistral reply in the language it sees.
-    first_message = len(state.get("history", [])) <= 1
-    language = SAME_LANGUAGE if first_message and state.get("lang_confidence", 0) < 0.80 else LANGUAGE_NAMES[lang]
+    # The language is always decided by the Supervisor (conv_lang), never guessed by Mistral.
+    language = LANGUAGE_NAMES[lang]
     messages = [{"role": "system", "content": CHAT_PROMPT.format(situation=situation, language=language)}]
     for user_text, bot_text in FEW_SHOT:
         messages += [{"role": "user", "content": user_text}, {"role": "assistant", "content": bot_text}]
