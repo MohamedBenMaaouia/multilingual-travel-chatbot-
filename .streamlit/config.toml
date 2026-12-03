@@ -1,0 +1,21 @@
+# Streamlit settings, read when the page is started from the repo root:  streamlit run src/app/ui.py
+# Two themes (light + dark): the user can switch in the menu (top right ⋮ -> Settings -> theme).
+# A single [theme] section would hide that choice.
+
+[theme.light]
+primaryColor = "#1d4ed8"              # buttons, links, highlighted widgets
+backgroundColor = "#bcd3f2"           # page: a real blue, not almost-white
+secondaryBackgroundColor = "#97b8e6"  # sidebar, input boxes, code blocks
+textColor = "#0a1f44"                 # navy text
+
+[theme.dark]
+primaryColor = "#4f8cff"
+backgroundColor = "#0a1a33"           # deep navy
+secondaryBackgroundColor = "#132b52"
+textColor = "#e3edff"
+
+[server]
+headless = true                       # don't ask for an e-mail the first time; open http://localhost:8501 yourself
+
+[browser]
+gatherUsageStats = false              # don't send usage statistics to Streamlit
