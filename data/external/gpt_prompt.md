@@ -1,7 +1,7 @@
 # Prompt for an external model (GPT) to generate extra queries
 
-Note: the prompt originally used also asked for a third language (Tunisian Arabizi), which was later removed
-from the project; that version is in the git history. The en/fr instructions below are unchanged.
+Note: the prompt originally used also covered a third language, later removed from the project
+(that version is in the git history). The English and French instructions below are unchanged.
 
 How to use:
 1. Paste **PART 1** once at the start of a new chat.

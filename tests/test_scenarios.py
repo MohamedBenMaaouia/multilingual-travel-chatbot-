@@ -118,9 +118,8 @@ def test_exchange_rate_with_amount(chat):
     assert s["result"]["data"]["converted"] == 680.0
 
 
-@pytest.mark.xfail(strict=True, reason="KNOWN WEAKNESS of the travel filter (Module 2): currency conversion "
-                                       "questions are often refused as OTHER; to fix in the travel filter step")
 def test_english_currency_conversion_passes_the_travel_filter(chat):
+    # was a known failure (refused as OTHER); fixed by an English currency few-shot example from train
     s = chat.say("how much is 200 euros in dinars?")
     assert s["route"] == "money"
 

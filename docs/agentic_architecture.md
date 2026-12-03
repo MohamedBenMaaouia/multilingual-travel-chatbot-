@@ -74,18 +74,18 @@ The three branches run **at the same time** (in parallel), so the slow one (Mist
 
 | Part | Uses (already built) | Gives |
 |---|---|---|
-| Language | `detect_language()` — Module 1 | `en` / `fr` / `tn_latin` + confidence |
+| Language | `detect_language()` — Module 1 | `en` / `fr` + confidence |
 | Places & dates | `extract_entities()` + `extract_slots()` — Module 4 | Djerba (destination), 2026-11-27, 2 people, 300 TND... |
 | Subcategory | `classify()` — Module 3 | `flight_price` + confidence + 2nd choice |
 | Travel filter | `classify_travel()` — Module 2, **unchanged** (Mistral, JSON, 93.4% on val) | travel or other |
 
-The filter looks at the message **alone**. Short messages that continue the conversation ("ghodwa", "w f sousse?")
+The filter looks at the message **alone**. Short messages that continue the conversation ("tomorrow", "and in Sousse?")
 are recognised by the Supervisor with the memory (section 3), not by the filter.
 
 **The message card (example):**
 ```
-text:        "9adech el billet men tunis l jarba nhar el jem3a?"
-language:    tn_latin (100%)
+text:        "how much is the flight from tunis to jerba on friday?"
+language:    en (99%)
 travel:      yes
 subcategory: flight_price (96%)
 places:      Tunis (origin), Djerba (destination)
@@ -119,9 +119,9 @@ flowchart TD
 
 The two **memory rules** come first, because short messages that continue the conversation make no sense alone
 (the travel filter could even call them "other"):
-- **answer to our question** — the bot asked "when?", the user says "ghodwa" → fill the date and continue;
-- **follow-up** — "w f sousse?" (and in Sousse?) → same topic as before, only the city changes;
-- **correction** — "la, ba3d ghodwa" (no, the day after tomorrow) → the new date replaces the old one, redo.
+- **answer to our question** — the bot asked "when?", the user says "tomorrow" → fill the date and continue;
+- **follow-up** — "and in Sousse?" → same topic as before, only the city changes;
+- **correction** — "no, the day after tomorrow" → the new date replaces the old one, redo.
   A follow-up and a correction are the same operation: **new values overwrite the old slots**.
 
 If the rules are not sure (e.g. the classifier hesitates between two subcategories), the Supervisor asks Mistral to decide (added last, step 6 of the build).
@@ -160,8 +160,8 @@ flowchart LR
 
 **Job:** ask **one** short question for what is missing or doubtful, in the user's language, then **pause** the conversation until the user answers (LangGraph `interrupt`). The answer goes back through ① and ②, which fill the gap.
 
-- missing: "Win t7eb tsafer?" / "Où voulez-vous aller ?" / "Where would you like to go?"
-- doubtful: "Tqassed **Tunis**?" (the user wrote "touens")
+- missing: "Où voulez-vous aller ?" / "Where would you like to go?"
+- doubtful: "Did you mean **Sousse**?" (the user wrote "sousee")
 - asks **at most 2 times** for the same thing; after that, answers with what it has.
 
 ### 4c. The Chat agent
@@ -196,7 +196,7 @@ flowchart LR
 
 - **Streamed:** the first words appear after ~0.5–1 s, even though the whole reply takes ~6–10 s on our GPU.
 - **Check:** every price / time / temperature in the reply must exist in the expert's data, and fastText must agree the reply is in the user's language.
-- **Fallback:** a template reply (in the 3 languages) if the check fails or Mistral is slow/down — the user always gets an answer.
+- **Fallback:** a template reply (in English and French) if the check fails or Mistral is slow/down — the user always gets an answer.
 
 ---
 
@@ -206,36 +206,36 @@ Kept by LangGraph's **checkpointer**, one conversation per `thread_id`:
 
 | Memory item | Example | Used for |
 |---|---|---|
-| conversation language | `tn_latin` | content-free messages like "paris ?" |
-| current topic | `flight_price` | follow-ups ("w f sousse?") |
+| conversation language | `fr` | content-free messages like "paris ?" |
+| current topic | `flight_price` | follow-ups ("and in Sousse?") |
 | collected info (slots) | destination = Djerba, date = 2026-11-27 | filling the gaps across messages |
 | pending question | "waiting for: date" | understanding the user's next answer |
-| last result | the 2 flights found | "fama ar5es?" (anything cheaper?) |
+| last result | the 2 flights found | "anything cheaper?" |
 | message history | all messages | the Supervisor's LLM decision when unsure |
 
 ---
 
 ## 7. Four examples, step by step
 
-**A. A clear question** — "9adech el billet men tunis l jarba nhar el jem3a?"
-1. ① card: tn_latin · travel · flight_price · Tunis → Djerba · 2026-11-27
+**A. A clear question** — "how much is the flight from tunis to jerba on friday?"
+1. ① card: en · travel · flight_price · Tunis → Djerba · 2026-11-27
 2. ② everything clear → **Flights expert**
 3. ③ `search_flights(Tunis, Djerba, 2026-11-27)` → 2 flights
-4. ④ "Fama zouz vols nhar el jem3a: ... b 150 DT."
+4. ④ "There are 2 flights on Friday: ... from 150 TND."
 
-**B. Missing information** — "nheb billet l paris"
+**B. Missing information** — "je cherche un billet pour paris"
 1. ① card: flight_search · destination Paris · **no date**
-2. ② info missing → **Clarifier** → "Wa9tech t7eb tsafer?" (pause)
-3. user: "ghodwa" → ① card: date 2026-11-25 (no topic of its own)
+2. ② info missing → **Clarifier** → "Pour quelle date ?" (pause)
+3. user: "demain" → ① card: date 2026-11-25 (no topic of its own)
 4. ② memory rule: the bot was waiting for a date and got one → fill it; memory has Paris + date → **Flights expert** → ④ reply
 
-**C. A follow-up** — after a weather answer for Djerba, the user writes "w f sousse?"
+**C. A follow-up** — after a weather answer for Djerba, the user writes "and in Sousse?"
 1. ① card: place Sousse · no clear subcategory
 2. ② memory rule: topic = weather, new place → Sousse replaces Djerba → **Destination expert** → ④ reply
 
-**D. Off-topic** — "a3tini recette mlou5iya"
+**D. Off-topic** — "give me a couscous recipe"
 1. ① card: not travel · no topic in memory to continue
-2. ② → **Chat agent** → Mistral: "Samahni, najem n3awnek ken fel safar ..."
+2. ② → **Chat agent** → Mistral: "Sorry, I can only help with travel ..."
 
 ---
 

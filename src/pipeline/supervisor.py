@@ -9,7 +9,7 @@ The Supervisor is the ONLY writer of the memory keys `topic`, `slots`, `pending`
          B  follow-up / correction   topic in memory + new values + no clear new subject
          C  otherwise                filter says OTHER -> Chat agent; else a new question (topic = subcategory)
        New values always overwrite the old ones (a correction is just an overwrite).
-    3. doubtful place ("touens")  -> Clarifier: "which place did you mean?"
+    3. doubtful place ("sousee")  -> Clarifier: "which place did you mean?"
     4. required info missing      -> Clarifier (max 2 questions per slot, then answer with what we have)
     5. otherwise                  -> the travel expert of the topic's category
 """

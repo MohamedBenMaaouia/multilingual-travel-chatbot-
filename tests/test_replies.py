@@ -96,7 +96,7 @@ def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_eve
     ("No price yet, sorry.", set()),
     ("415 TND", {415.0}),
     ("165dt", {165.0}),                                   # digits stuck to letters after them = still a number
-    ("a 5km walk at 3pm", {5.0, 3.0}),                    # single digits too (checked since Arabizi was removed)
+    ("a 5km walk at 3pm", {5.0, 3.0}),                    # single digits stuck to letters are numbers too
     ("flight TU721", set()),                              # digits glued to letters BEFORE them = a code
     ("1,285 TND", {1285.0}),                              # thousands separator
     ("min. 30,000 EUR", {30000.0}),

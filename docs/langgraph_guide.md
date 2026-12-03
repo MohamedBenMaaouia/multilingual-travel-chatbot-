@@ -144,7 +144,7 @@ builder.add_edge("answer", END)                  # exit
 
 ```python
 app = builder.compile()                  # checks the graph (no dangling nodes...) and builds the engine
-result = app.invoke({"text": "9adech el billet l paris?"})   # runs to the end, returns the final state
+result = app.invoke({"text": "how much is a ticket to paris?"})   # runs to the end, returns the final state
 ```
 
 Ways to run a compiled graph:
@@ -259,8 +259,8 @@ from langgraph.checkpoint.memory import InMemorySaver      # also: SqliteSaver, 
 
 app = builder.compile(checkpointer=InMemorySaver())
 config = {"configurable": {"thread_id": "conversation-42"}}
-app.invoke({"messages": [("user", "nheb nemchi l jerba")]}, config)
-app.invoke({"messages": [("user", "w 9adech el hotel?")]}, config)   # remembers the first turn
+app.invoke({"messages": [("user", "I want to go to jerba")]}, config)
+app.invoke({"messages": [("user", "and how much is the hotel?")]}, config)   # remembers the first turn
 ```
 
 - A **thread** = one conversation, identified by `thread_id`. Each thread has its own saved state.
@@ -277,7 +277,7 @@ from langgraph.types import interrupt, Command
 
 def ask_city(state):
     if not state.get("city"):
-        city = interrupt({"question": "Win t7eb tsafer?"})     # pause here
+        city = interrupt({"question": "Where do you want to go?"})     # pause here
         return {"city": city}                                  # continues here after resume
     return {}
 
@@ -366,7 +366,7 @@ class Ctx:
 
 def remember(state, runtime: Runtime[Ctx]):
     ns = ("users", runtime.context.user_id)          # a "folder" in the store
-    runtime.store.put(ns, "prefs", {"lang": "tn_latin", "home_city": "Tunis"})
+    runtime.store.put(ns, "prefs", {"lang": "fr", "home_city": "Tunis"})
     prefs = runtime.store.get(ns, "prefs").value
     ...
 
@@ -380,11 +380,11 @@ app.invoke(inputs, config, context=Ctx(user_id="u42"))
 |---|---|---|
 | scope | one conversation (thread) | across all conversations of a user |
 | content | the full graph state | whatever you choose (preferences, facts, summaries) |
-| example | "the user asked about Djerba 2 messages ago" | "this user always writes in Tunisian and leaves from Tunis" |
+| example | "the user asked about Djerba 2 messages ago" | "this user always writes in French and leaves from Tunis" |
 
 The store also supports **search** (optionally semantic search with embeddings) over saved items.
 
-Tested: a node wrote and read back `{'lang': 'tn_latin'}` for user `u42`.
+Tested: a node wrote and read back `{'lang': 'fr'}` for user `u42`.
 
 ## 4.7 Time travel and state editing
 

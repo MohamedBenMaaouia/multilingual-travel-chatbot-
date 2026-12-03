@@ -77,23 +77,21 @@ def compile_alternation(keys):
 # Words/patterns that signal a date or a place we did NOT label -> the row is rejected.
 SUSPICIOUS_DATE = re.compile(r"(?<!\w)(" + "|".join([
     r"tomorrow", r"today", r"tonight", r"yesterday", r"weekend", r"week-end", r"demain", r"aujourd'hui", r"hier",
-    r"ghodwa", r"ghoudwa", r"8odwa", r"lyoum", r"el youm", r"ellila",
-    r"christmas", r"easter", r"noel", r"paques", r"ramadan", r"3id", r"aid el",
-    r"summer", r"winter", r"spring", r"autumn", r"hiver", r"printemps", r"automne", r"sif", r"chta", r"rbi3", r"5rif",
+    r"christmas", r"easter", r"noel", r"paques", r"ramadan", r"aid el",
+    r"summer", r"winter", r"spring", r"autumn", r"hiver", r"printemps", r"automne",
     r"(next|this|last|coming) (week|month|year)", r"(semaine|mois|annee) (prochaine?|derniere?)", r"cette semaine",
-    r"ce mois", r"cet ete", r"l'annee prochaine", r"jem3a jey(a)?", r"chhar jey", r"el 3am ejjey",
+    r"ce mois", r"cet ete", r"l'annee prochaine",
     r"\d{1,2}/\d{1,2}", r"\d{1,2}(st|nd|rd|th)\b",
     r"january|february|march|april|june|july|august|september|october|november|december",
     r"janvier|fevrier|avril|juin|juillet|aout|septembre|octobre|novembre|decembre",
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday",
     r"lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche",
-    r"el tnin|ettleth|larb3a|el khmis|essebt|el a7ad",
 ]) + r")(?!\w)")
 
 UNLISTED_PLACES = re.compile(r"(?<!\w)(" + "|".join([
-    r"tunisia|tunisie|france|italy|italie|italia|turkey|turquie|torkia|spain|espagne|sbanya|germany|allemagne|almania",
-    r"england|angleterre|uk|britain|egypt|egypte|masr|morocco|maroc|algeria|algerie|saudi|arabie|s3oudia",
-    r"emirates|emirats|qatar|canada|usa|america|amerique|amrika|etats-unis|europe|europa|portugal|belgium|belgique",
+    r"tunisia|tunisie|france|italy|italie|italia|turkey|turquie|spain|espagne|germany|allemagne",
+    r"england|angleterre|uk|britain|egypt|egypte|morocco|maroc|algeria|algerie|saudi|arabie",
+    r"emirates|emirats|qatar|canada|usa|america|amerique|etats-unis|europe|europa|portugal|belgium|belgique",
     r"switzerland|suisse|netherlands|holland|pays-bas|cairo|caire|nice|kerkennah|carthage|marsa|gammarth",
     r"hammam sousse|port el kantaoui|kantaoui|chott|ksar ghilane|tamerza|sbeitla|dougga|el jem|korba|hergla",
     r"mecca|makkah|mekka|la mecque|medina|antalya|bodrum|tokyo|bangkok|miami|los angeles|toronto",

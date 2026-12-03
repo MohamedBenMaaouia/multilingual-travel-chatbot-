@@ -65,7 +65,7 @@ class Pending(TypedDict, total=False):
     """A question the bot asked and is waiting for (MEMORY). Written only by the Supervisor."""
     slot: str                  # what we asked for: "date", "destination", "city", ...
     times_asked: int           # the Supervisor stops asking after 2
-    doubtful: str              # the unclear text, when we ask "which place did you mean by 'touens'?"
+    doubtful: str              # the unclear text, when we ask "which place did you mean by 'sousee'?"
 
 
 class ChatState(TypedDict, total=False):
@@ -97,10 +97,10 @@ class ChatState(TypedDict, total=False):
 
     # ===== MEMORY (kept between turns) =====
     conv_lang: Optional[Lang]                  # the conversation's language (for messages like "paris ?")
-    topic: Optional[str]                       # current subcategory (for follow-ups: "w f sousse?")
+    topic: Optional[str]                       # current subcategory (for follow-ups: "and in Sousse?")
     slots: Slots                               # collected information
     pending: Optional[Pending]                 # question waiting for an answer
-    last_result: Optional[dict]                # previous expert result ("fama ar5es?" = anything cheaper?)
+    last_result: Optional[dict]                # previous expert result ("anything cheaper?")
     history: Annotated[list[dict], operator.add]   # [{"role": "user"|"bot", "text": ...}], appended
 
 
