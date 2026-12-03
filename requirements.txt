@@ -26,5 +26,14 @@ dateparser==1.5.1     # Module 4 rules: general French/English date expressions
 langgraph==1.2.24
 langchain-ollama==1.1.0
 
+# Module 6: the app = FastAPI (the bot behind an HTTP API, streamed) + Streamlit (the chat page, a client of the API)
+fastapi==0.165.0
+uvicorn==0.54.0       # the server that runs the FastAPI app
+streamlit==1.67.0
+pyarrow==23.0.1       # installed with Streamlit; 26 needs numpy 2 (and scikit-learn imports pyarrow -> the classifier crashed)
+httpx==0.28.1         # Streamlit -> API calls (streamed), and FastAPI's TestClient (tests/test_api.py)
+
 # tests:  pytest tests -m "not slow"   (add -m slow for the end-to-end tests with the real Mistral answers)
 pytest==9.2.0
+# training scripts read their settings from configs/*.yaml
+pyyaml==6.0.4

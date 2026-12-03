@@ -1,0 +1,41 @@
+# Module 3 - subcategory classifier: MLP on TF-IDF (scikit-learn).
+# Every setting of the training run lives here. To try something else, change this file, not the code.
+#   train + save the model:          python -m src.classifier.train
+#   compare the settings in `grid`:  python -m src.classifier.train --grid      (saves no model)
+
+seed: 42
+
+data:
+  train: data/processed/train.jsonl
+  val: data/processed/val.jsonl         # early stopping + evaluation; the TEST set is never used here
+  # input = text_masked (places / dates replaced by <LOC> / <DATE>) cleaned with normalize(); travel rows only
+
+features:
+  words: true                           # TF-IDF on whole words (1-letter words included)
+  chars:                                # TF-IDF on character pieces inside words (char_wb); remove = words only
+    ngram_min: 2
+    ngram_max: 5
+    min_df: 2                           # a piece must appear in at least 2 training messages
+    sublinear_tf: true
+
+model:
+  hidden: 64                            # neurons in the single hidden layer (ReLU)
+  alpha: 0.001                          # L2 regularization strength (grid 2026-12-03: all settings 90.2-91.7% on
+                                        # val = noise; this one is in the top group and early stopping triggers)
+  learning_rate: 0.001                  # Adam
+  batch_size: 32
+
+training:
+  max_epochs: 50                        # a cap only: early stopping decides (20 was cutting training short)
+  patience: 3                           # stop when val loss has not improved for 3 epochs; keep the best epoch
+
+# --grid: each line overrides `model`; the current `model` settings are always included for comparison.
+grid:
+  - {hidden: 32}
+  - {hidden: 128}
+  - {hidden: 256}
+  - {alpha: 0.0001}
+  - {alpha: 0.01}
+
+output:
+  model: models/classifier/mlp_tfidf.joblib
