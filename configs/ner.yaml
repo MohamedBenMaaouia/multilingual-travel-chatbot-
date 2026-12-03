@@ -1,0 +1,31 @@
+# Module 4 - NER (places LOC, dates DATE): fine-tune XLM-RoBERTa base for token classification.
+# Every setting of the training run lives here. To try something else, change this file, not the code.
+#   train + save the model (needs a GPU: run it on Colab with notebooks/04_ner_colab_launcher.ipynb):
+#       python -m src.ner.train
+#   re-check a downloaded model on this PC (CPU, ~1 min; trains nothing):
+#       python -m src.ner.train --evaluate
+
+seed: 42
+
+data:
+  train: data/processed/train.jsonl     # travel AND non-travel messages (non-travel teaches "no entity here")
+  val: data/processed/val.jsonl         # chooses the best epoch + evaluation; the TEST set is never used here
+  challenge: data/challenge/ner_challenge.jsonl   # places / dates OUTSIDE our lexicons: the honest check
+  # input = the ORIGINAL text (not masked, not lowercased: XLM-R is case-sensitive)
+
+model:
+  name: FacebookAI/xlm-roberta-base     # pretrained body (12 layers, ~278M weights) + a new 5-label head
+  labels: [O, B-LOC, I-LOC, B-DATE, I-DATE]
+  max_length: 96                        # tokens per message (ours are far shorter, nothing is cut)
+
+training:                               # gentle settings for adjusting a pretrained model
+  learning_rate: 3.0e-5                 # ~30x smaller than the MLP's: big steps would erase what XLM-R knows
+  warmup: 0.1                           # first 10% of the steps: the learning rate rises from 0
+  epochs: 5                             # the best epoch (val entity F1) is kept
+  batch_size: 16
+  eval_batch_size: 64
+  weight_decay: 0.01                    # AdamW's penalty against large weights
+  fp16: true                            # 16-bit math on the GPU: ~2x faster (ignored without a GPU)
+
+output:
+  model_dir: models/ner_xlmr            # saved in fp16 (~560 MB), read by src/ner/extract.py
