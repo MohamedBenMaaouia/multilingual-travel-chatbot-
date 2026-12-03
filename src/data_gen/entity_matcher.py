@@ -5,8 +5,8 @@ If a text still contains something that looks like a date or a place we could NO
 (a month name, 'tomorrow' in an odd form, a country...), find_entities() returns a reason to reject it,
 so no accepted row has a missing label.
 
-    m = Matcher("tn_latin")
-    ents, reason = m.find_entities("chnowa el ta9s f jarba ghodwa?")
+    m = Matcher("fr")
+    ents, reason = m.find_entities("quel temps à Djerba demain ?")
 """
 
 import re
@@ -40,8 +40,6 @@ def build_date_index(lang):
             add(wd, f"weekday:{k}")                          # bare 'Monday' / 'lundi'
 
     month_lists = [DATES["months"][lang]]
-    if lang == "tn_latin":
-        month_lists.append(DATES["months_tn_dialect_variants"])
     formats = list(DATES["absolute_formats"][lang])
     if lang == "en":
         formats += ["[{month} {day_ord}]", "[the {day_ord} of {month}]", "[{day_ord} {month}]"]
@@ -72,7 +70,7 @@ def build_place_index():
 
 
 def compile_alternation(keys):
-    keys = sorted(keys, key=len, reverse=True)               # longest first: 'ba3d ghodwa' before 'ghodwa'
+    keys = sorted(keys, key=len, reverse=True)               # longest first: 'next weekend' before 'weekend'
     return re.compile(r"(?<![\w'])(" + "|".join(re.escape(k) for k in keys) + r")(?![\w])")
 
 
@@ -100,9 +98,6 @@ UNLISTED_PLACES = re.compile(r"(?<!\w)(" + "|".join([
     r"hammam sousse|port el kantaoui|kantaoui|chott|ksar ghilane|tamerza|sbeitla|dougga|el jem|korba|hergla",
     r"mecca|makkah|mekka|la mecque|medina|antalya|bodrum|tokyo|bangkok|miami|los angeles|toronto",
 ]) + r")(?!\w)")
-
-ARABIC_SCRIPT = re.compile(r"[؀-ۿ]")
-
 
 class Matcher:
     def __init__(self, lang):

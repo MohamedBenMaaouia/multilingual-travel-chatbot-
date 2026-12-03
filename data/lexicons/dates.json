@@ -1,5 +1,5 @@
 {
-  "_note": "Used twice: (1) to generate queries, (2) later in Module 4 to turn a date phrase into an ISO date. 'rule' says how to compute the date relative to today. Entity convention: if a text has [ ], only the part inside [ ] is the DATE entity and the words outside (prepositions like on / in / at / à / en / fi / fel) stay in the sentence. If it has no [ ], the whole text is the entity. tn_latin entries are drafts and NEED USER REVIEW.",
+  "_note": "Used twice: (1) to generate queries, (2) later in Module 4 to turn a date phrase into an ISO date. 'rule' says how to compute the date relative to today. Entity convention: if a text has [ ], only the part inside [ ] is the DATE entity and the words outside (prepositions like on / in / at / à / en) stay in the sentence. If it has no [ ], the whole text is the entity.",
 
   "_rules": {
     "today": "today's date",
@@ -37,49 +37,25 @@
       {"text": "le mois prochain",         "rule": "+1m"},
       {"text": "cet été",                  "rule": "season:summer"},
       {"text": "à [la fin du mois]",       "rule": "end_of_month"}
-    ],
-    "tn_latin": [
-      {"text": "lyoum",                    "rule": "today"},
-      {"text": "el youm",                  "rule": "today"},
-      {"text": "ellila",                   "rule": "today"},
-      {"text": "ghodwa",                   "rule": "+1d"},
-      {"text": "ghoudwa",                  "rule": "+1d"},
-      {"text": "8odwa",                    "rule": "+1d"},
-      {"text": "ba3d ghodwa",              "rule": "+2d"},
-      {"text": "fel [weekend]",            "rule": "weekend"},
-      {"text": "el weekend hedha",         "rule": "weekend"},
-      {"text": "el weekend ejjey",         "rule": "next_weekend"},
-      {"text": "el jem3a ejjeya",          "rule": "+1w"},
-      {"text": "jem3a jeya",               "rule": "+1w"},
-      {"text": "ba3d jem3tin",             "rule": "+2w"},
-      {"text": "echhar ejjey",             "rule": "+1m"},
-      {"text": "chhar jey",                "rule": "+1m"},
-      {"text": "fel [sif]",                "rule": "season:summer"},
-      {"text": "a5er echhar",              "rule": "end_of_month"}
     ]
   },
 
   "weekdays": {
     "en":       ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-    "fr":       ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
-    "tn_latin": ["el tnin", "ettleth", "larb3a", "el khmis", "el jem3a", "essebt", "el a7ad"]
+    "fr":       ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
   },
   "weekday_formats": {
     "en":       ["[next {weekday}]", "on [{weekday}]"],
-    "fr":       ["[{weekday} prochain]", "[{weekday}]"],
-    "tn_latin": ["[nhar {weekday}]", "[{weekday} ejjey]"]
+    "fr":       ["[{weekday} prochain]", "[{weekday}]"]
   },
 
   "months": {
     "en":       ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-    "fr":       ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
-    "tn_latin": ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"]
+    "fr":       ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
   },
-  "months_tn_dialect_variants": ["jenfi", "fivri", "mars", "avril", "mai", "jwan", "juilia", "out", "septembre", "octobre", "novembre", "decembre"],
 
   "absolute_formats": {
     "en":       ["on [{month} {day}]", "on [{day} {month}]", "on [the {day_ord} of {month}]", "in [{month}]"],
-    "fr":       ["[le {day} {month}]", "[le {day}/{month_num}]", "en [{month}]", "[début {month}]"],
-    "tn_latin": ["[nhar {day} {month}]", "[{day} {month}]", "fi [{day}/{month_num}]", "fi [chhar {month_num}]", "fi [{month}]"]
+    "fr":       ["[le {day} {month}]", "[le {day}/{month_num}]", "en [{month}]", "[début {month}]"]
   }
 }

@@ -10,6 +10,9 @@ venv/
 models/*
 !models/.gitkeep
 
+# Training / evaluation run folders (one per run; final metrics are copied to eval/metrics/, which is committed)
+runs/
+
 # App runtime data
 *.sqlite
 *.db

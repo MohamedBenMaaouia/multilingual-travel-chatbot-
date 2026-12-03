@@ -102,12 +102,10 @@ def make_date(lang, rng):
         fmt = rng.choice(DATES["weekday_formats"][lang])
         raw, norm = fmt.format(weekday=DATES["weekdays"][lang][k]), f"weekday:{k}"
 
-    else:  # absolute date like "le 20 décembre" or "fi chhar 7"
+    else:  # absolute date like "le 20 décembre" or "on December 20"
         fmt = rng.choice(DATES["absolute_formats"][lang])
         day, m = rng.randint(1, 28), rng.randrange(12)
         months = DATES["months"][lang]
-        if lang == "tn_latin" and rng.random() < 0.3:
-            months = DATES["months_tn_dialect_variants"]
         day_txt = "1er" if (lang == "fr" and day == 1) else str(day)
         raw = fmt.format(day=day_txt, month=months[m], month_num=m + 1, day_ord=ordinal(day))
         norm = f"md:{m + 1:02d}-{day:02d}" if "{day" in fmt else f"month:{m + 1}"
@@ -208,7 +206,7 @@ def casual_variation(text, lang, rng):
         text = text.lower()
     if lang == "fr" and rng.random() < 0.3:
         text = strip_accents(text)
-    if text.endswith("?") and rng.random() < (0.4 if lang == "tn_latin" else 0.3):
+    if text.endswith("?") and rng.random() < 0.3:
         text = text[:-1].rstrip()          # drop the question mark
     elif lang == "fr" and text.endswith(" ?") and rng.random() < 0.5:
         text = text[:-2] + "?"             # "Djerba ?" -> "Djerba?"
@@ -221,7 +219,7 @@ def dedup_key(text):
 
 
 def mask(text, entities):
-    """Replace each entity span by <LABEL>:  'meteo jerba ghodwa' -> 'meteo <LOC> <DATE>'"""
+    """Replace each entity span by <LABEL>:  'meteo jerba demain' -> 'meteo <LOC> <DATE>'"""
     for ent in sorted(entities, key=lambda e: e["start"], reverse=True):
         text = text[:ent["start"]] + f"<{ent['label']}>" + text[ent["end"]:]
     return text

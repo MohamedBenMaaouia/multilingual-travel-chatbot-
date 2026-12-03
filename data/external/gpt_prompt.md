@@ -1,8 +1,11 @@
 # Prompt for an external model (GPT) to generate extra queries
 
+Note: the prompt originally used also asked for a third language (Tunisian Arabizi), which was later removed
+from the project; that version is in the git history. The en/fr instructions below are unchanged.
+
 How to use:
 1. Paste **PART 1** once at the start of a new chat.
-2. Then send the **PART 2** requests one by one (21 messages). After each answer, copy the JSONL lines
+2. Then send the **PART 2** requests one by one (14 messages). After each answer, copy the JSONL lines
    (only the lines, no ``` fences) and append them to `data/external/gpt_queries.jsonl`.
 3. Bring the file back to Claude Code for labeling, cleaning and merging.
 
@@ -18,13 +21,6 @@ when I ask. Read all the rules carefully; I will process your output automatical
 - `en`: English, typed in a chat window. Mix of casual and polite. Short, like real chat messages.
 - `fr`: French, typed by a French or Tunisian person. Mix of formal and informal; sometimes no accents,
   sometimes no question mark.
-- `tn_latin`: **Tunisian Arabic dialect (Derja / Tounsi) written in Latin letters (Arabizi)**, exactly as
-  Tunisians type on WhatsApp/Facebook. Digits stand for Arabic sounds: 3=ع, 7=ح, 9=ق, 5=خ, 8=غ.
-  Tunisians naturally mix in French words (billet, hotel, location, voyage, reservation, valise...).
-  Typical words: nheb, fama, 9adech, b9adech, chnowa, chnouma, kifech, win, najem, lazem, lazemni, barcha,
-  behi, m3a, mta3, mte3i, karhba, tayara, matar, flous, nkhalles, nsafer, nemchi.
-  Mostly lowercase. **Never** write Modern Standard Arabic, Moroccan, Algerian or Egyptian dialect.
-  **Never** use Arabic script.
 
 ### Travel subcategories (the topic of each message)
 | subcategory | meaning |
@@ -62,14 +58,6 @@ Kairouan, Gabès, Tataouine, Douz, Kélibia, Sidi Bou Saïd, Aïn Draham, Matmat
 Foreign: Paris, Marseille, Lyon, Rome, Milan, Istanbul, Dubaï, Londres, Madrid, Barcelone, Berlin, Francfort,
 Bruxelles, Genève, Amsterdam, Lisbonne, Malte, Alger, Casablanca, Djeddah, Doha, Montréal, New York.
 
-**tn_latin:** Tunisian: tunis, tounes, djerba, jerba, jarba, sousse, soussa, hammamet, hamamet, monastir, mestir,
-mahdia, mehdia, sfax, sfa9s, tozeur, touzer, tabarka, tbarka, bizerte, bnzart, benzart, nabeul, nabel, kairouan,
-9irwan, gabes, 9abes, tataouine, tatawin, douz, kelibia, klibia, sidi bou said, ain draham, 3in draham, matmata,
-zarzis, jarjis.
-Foreign: paris, marseille, marsilia, lyon, roma, milano, istanbul, stanbul, dubai, london, londres, madrid,
-barcelona, berlin, frankfurt, bruxelles, geneve, amsterdam, lisbonne, malta, alger, dzayer, casablanca, casa,
-jeddah, doha, montreal, new york.
-
 ### STRICT rule 2: dates
 If a message mentions a date or time, use ONLY these expressions. Never use any other date word, holiday,
 season, "in 3 days", "this week", etc.
@@ -81,12 +69,6 @@ on December 20 / on 20 December / on the 20th of December (any day + month), in 
 **fr:** aujourd'hui, ce soir, demain, après-demain, ce week-end, le week-end prochain, la semaine prochaine,
 dans deux semaines, le mois prochain, cet été, à la fin du mois, lundi prochain / lundi (any weekday),
 le 20 décembre / le 20/12 (any day + month), en décembre / début décembre (any month).
-
-**tn_latin:** lyoum, el youm, ellila, ghodwa, 8odwa, ba3d ghodwa, fel weekend, el weekend hedha, el weekend ejjey,
-el jem3a ejjeya, jem3a jeya, ba3d jem3tin, echhar ejjey, chhar jey, fel sif, a5er echhar;
-weekdays as "nhar el khmis" or "el khmis ejjey" (weekdays: el tnin, ettleth, larb3a, el khmis, el jem3a, essebt,
-el a7ad); "nhar 20 decembre", "20 decembre", "fi 20/12", "fi chhar 12", "fi decembre"
-(months: janvier, fevrier, mars, avril, mai, juin, juillet, aout, septembre, octobre, novembre, decembre).
 
 ### Rule 3: variety (very important)
 - About half of the messages mention a city, about a third mention a date, some mention neither.
@@ -107,7 +89,7 @@ The same city and date rules apply.
 ### Output format (STRICT)
 Answer ONLY with JSON Lines inside one code block, one message per line, nothing else:
 ```
-{"lang": "tn_latin", "subcategory": "baggage", "text": "..."}
+{"lang": "fr", "subcategory": "baggage", "text": "..."}
 ```
 For non-travel messages use `"subcategory": "non_travel"`.
 Do not number the lines. Do not add comments. Do not repeat a message.
@@ -116,7 +98,7 @@ Reply "ready" and wait for my first request.
 
 ---
 
-## PART 2 (send one at a time, 21 requests)
+## PART 2 (send one at a time, 14 requests)
 
 Travel, 40 messages per subcategory (120 per request):
 1. `lang=en: 40 messages each for flight_search, flight_price, baggage`
@@ -125,13 +107,10 @@ Travel, 40 messages per subcategory (120 per request):
 4. `lang=en: 40 messages each for weather, activities, visa_documents`
 5. `lang=en: 40 messages each for exchange_rate, trip_cost, payment_methods`
 6. to 10. The same five requests with `lang=fr`
-11. to 15. The same five requests with `lang=tn_latin`
 
 Non-travel, 110 messages per request:
-16. `lang=en: 110 non_travel messages`
-17. `lang=en: 110 more non_travel messages, different topics and structures from before`
-18. and 19. The same two requests with `lang=fr`
-20. and 21. The same two requests with `lang=tn_latin`
+11. `lang=en: 110 non_travel messages`
+12. `lang=en: 110 more non_travel messages, different topics and structures from before`
+13. and 14. The same two requests with `lang=fr`
 
-Tip: if the answer gets cut off, say "continue from where you stopped". If the Tunisian starts to sound like
-standard Arabic or French, tell it: "more natural Tunisian Derja, the way people really type on WhatsApp".
+Tip: if the answer gets cut off, say "continue from where you stopped".

@@ -1,6 +1,6 @@
 """Official label names shared by every module. Import from here instead of retyping strings."""
 
-LANGS = ["en", "fr", "tn_latin"]
+LANGS = ["en", "fr"]
 
 # category -> its 3 subcategories
 TAXONOMY = {

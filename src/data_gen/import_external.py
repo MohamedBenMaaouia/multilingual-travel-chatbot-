@@ -7,7 +7,7 @@ Output: data/generated/external_queries.jsonl   same schema as template_queries.
 What it does, line by line:
   1. reads the file robustly (repairs an object split over several lines, skips ``` fences / blank lines)
   2. cleans the text (extra spaces, surrounding quotes)
-  3. drops: Arabic letters in tn_latin, too short/long, duplicates (also against template rows),
+  3. drops: too short/long, duplicates (also against template rows),
      and travel rows where the matcher finds a date/place it cannot label
   4. labels LOC / DATE entities with the lexicon-based Matcher (spans never come from GPT)
   5. caps each travel cell so templates + GPT <= TARGET (87); non-travel rows are all kept
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from src.labels import LANGS, SUBCAT_TO_CAT
 from src.data_gen.fill_templates import dedup_key, mask
-from src.data_gen.entity_matcher import ARABIC_SCRIPT, Matcher
+from src.data_gen.entity_matcher import Matcher
 
 ROOT = Path(__file__).resolve().parents[2]
 IN = ROOT / "data" / "external" / "gpt_queries.jsonl"
@@ -79,8 +79,6 @@ def main():
         if lang not in LANGS or (sub not in SUBCAT_TO_CAT and sub != "non_travel") or not isinstance(text, str):
             reject("bad fields"); continue
         text = clean(text)
-        if lang == "tn_latin" and ARABIC_SCRIPT.search(text):
-            reject("arabic script"); continue
         if not 2 <= len(text.split()) <= 35:
             reject("length"); continue
         key = dedup_key(text)
