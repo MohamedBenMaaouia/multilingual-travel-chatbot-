@@ -54,6 +54,21 @@ Measured end to end (warm): clarification ~2 s; short answers ~9–11 s; long li
 3.5–5.5 s, streamed). The brief's target is a full response in < 2 s: not reachable with Mistral 7B on a 4 GB GPU
 (8.6 tokens/s). The user accepts long answers; streaming makes the wait visible.
 
+## 7. NER: two places written side by side, and keyword-style typos
+
+**Problem (found after retraining on en/fr, 2026-12-03).** The new NER model joins two lowercase places written
+side by side into one entity: "flight tunis paris tomorrow" -> "tunis paris" (the old model got it right). Cause:
+the pattern came mostly from Tunisian data (old train: 16 of 26 such examples were Tunisian; now 10 left, 2 in
+English). Seen in val ("flight Nabeul Zarzis today") and the challenge set ("flight jrba paris tmrw").
+
+**Fix in place (user's choice A, a rule).** `split_two_places()` in `src/ner/rules.py`: a place span of 2+ words that
+is not a known place as a whole is cut in two if both halves are known places (typos accepted). Val: places right in
+325/325 messages (324 without the rule). Limit: only works for lexicon places (the only ones with travel data).
+Not chosen (B): add keyword-style templates with two places (mainly English), re-split, retrain both models.
+
+**Still wrong (model, not fixed):** "tmrw" labelled as a place; "djrba" in "vol djrba paris dmain" not found at all;
+"tomorrow morning" / "demain matin" found as "tomorrow" / "demain" only (harmless: the rules drop the time of day).
+
 ## 3. Filter prompt v3 not re-measured on val
 
 v3 (v2 + "greetings, thanks and acknowledgements are OTHER") was only checked on 23 hand-picked messages

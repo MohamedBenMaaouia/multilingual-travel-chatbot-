@@ -94,6 +94,23 @@ def normalize_place(text):
     return {"canonical": None, "kind": None, "score": round(score, 2), "status": "unknown"}
 
 
+def split_two_places(span_text):
+    """The NER sometimes joins two places written side by side into one ("flight tunis paris" -> "tunis paris"):
+    after removing Tunisian, train has only 10 such examples (2 in English), so the model learned it poorly.
+    Only for a span of 2+ words that is NOT a known place as a whole ("new york" is never cut): try every cut
+    between two words; if BOTH halves are known places (status ok, typos accepted: "jrba"), return
+    [(offset, length, place), (offset, length, place)] for the cut with the best weaker half, else None."""
+    words = [(m.start(), m.end()) for m in re.finditer(r"\S+", span_text)]
+    best, best_score = None, 0.0
+    for k in range(1, len(words)):
+        left_end, right_start = words[k - 1][1], words[k][0]
+        left, right = normalize_place(span_text[:left_end]), normalize_place(span_text[right_start:])
+        if left["status"] == "ok" and right["status"] == "ok" and min(left["score"], right["score"]) > best_score:
+            best_score = min(left["score"], right["score"])
+            best = [(0, left_end, left), (right_start, len(span_text) - right_start, right)]
+    return best
+
+
 AIRLINE_NEIGHBOURS = {"air", "airways", "airlines"}   # "Air France", "Qatar Airways" are airlines, not places
 
 
@@ -386,8 +403,16 @@ def extract_slots(text, today=None, entities=None):
         entities = extract_entities(text)
     places = []
     for e in entities:
-        if e["label"] == "LOC":
-            places.append({"text": e["text"], "start": e["start"], **normalize_place(e["text"])})
+        if e["label"] != "LOC":
+            continue
+        place = normalize_place(e["text"])
+        parts = split_two_places(e["text"]) if place["status"] != "ok" else None
+        if parts:                                       # "tunis paris" -> Tunis + Paris
+            for offset, length, p in parts:
+                places.append({"text": e["text"][offset:offset + length], "start": e["start"] + offset, **p,
+                               "how": "split by rule (two places side by side)"})
+        else:
+            places.append({"text": e["text"], "start": e["start"], **place})
     if not places:                                      # safety net: our NER data only had cities, not countries
         places = find_country_words(text)
     place_roles(text, places)

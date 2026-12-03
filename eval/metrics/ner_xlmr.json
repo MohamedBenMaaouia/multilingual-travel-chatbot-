@@ -1,0 +1,487 @@
+{
+  "model": "XLM-RoBERTa base, token classification (BIO: LOC, DATE), fine-tuned on Colab T4",
+  "run": "2026-12-03_185809",
+  "git_commit": "2fb411f",
+  "settings": {
+    "seed": 42,
+    "data": {
+      "train": "data/processed/train.jsonl",
+      "val": "data/processed/val.jsonl",
+      "challenge": "data/challenge/ner_challenge.jsonl"
+    },
+    "model": {
+      "name": "FacebookAI/xlm-roberta-base",
+      "labels": [
+        "O",
+        "B-LOC",
+        "I-LOC",
+        "B-DATE",
+        "I-DATE"
+      ],
+      "max_length": 96
+    },
+    "training": {
+      "learning_rate": 3e-05,
+      "warmup": 0.1,
+      "epochs": 5,
+      "batch_size": 16,
+      "eval_batch_size": 64,
+      "weight_decay": 0.01,
+      "fp16": true
+    },
+    "output": {
+      "model_dir": "models/ner_xlmr"
+    }
+  },
+  "data": [
+    {
+      "set": "train",
+      "messages": 2107,
+      "LOC": 1742,
+      "DATE": 392,
+      "en": 1049,
+      "fr": 1058
+    },
+    {
+      "set": "val",
+      "messages": 456,
+      "LOC": 364,
+      "DATE": 78,
+      "en": 225,
+      "fr": 231
+    },
+    {
+      "set": "challenge",
+      "messages": 40,
+      "LOC": 46,
+      "DATE": 28,
+      "en": 20,
+      "fr": 20
+    }
+  ],
+  "best_epoch": 4,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5935721541896011,
+      "val_loss": 0.03060762770473957,
+      "val_f1": 0.887912087912088
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.016303414648229427,
+      "val_loss": 0.00834833923727274,
+      "val_f1": 0.987598647125141
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.006989787022272746,
+      "val_loss": 0.004878840874880552,
+      "val_f1": 0.9887387387387386
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.0034123936837369747,
+      "val_loss": 0.005236310418695211,
+      "val_f1": 0.9921082299887259
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.002256800505247983,
+      "val_loss": 0.004267873242497444,
+      "val_f1": 0.9887133182844244
+    }
+  ],
+  "train": {
+    "messages": 2107,
+    "f1": 0.9995313964386129,
+    "precision": 0.9995313964386129,
+    "recall": 0.9995313964386129,
+    "per_label": {
+      "LOC": {
+        "precision": 1.0,
+        "recall": 0.9994259471871412,
+        "f1-score": 0.9997128911857593,
+        "support": 1742.0
+      },
+      "DATE": {
+        "precision": 0.9974554707379135,
+        "recall": 1.0,
+        "f1-score": 0.9987261146496815,
+        "support": 392.0
+      }
+    },
+    "f1_per_language": {
+      "en": 0.9995376791493296,
+      "fr": 0.9995249406175772
+    },
+    "mistakes": [
+      {
+        "lang": "en",
+        "text": "Is half board expensive in Rome?",
+        "true": [
+          [
+            "Rome",
+            "LOC"
+          ]
+        ],
+        "predicted": []
+      },
+      {
+        "lang": "fr",
+        "text": "Y aura-t-il du soleil à Hammamet ce dimanche ?",
+        "true": [
+          [
+            "Hammamet",
+            "LOC"
+          ],
+          [
+            "dimanche",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "Hammamet",
+            "LOC"
+          ],
+          [
+            "ce",
+            "DATE"
+          ],
+          [
+            "dimanche",
+            "DATE"
+          ]
+        ]
+      }
+    ]
+  },
+  "val": {
+    "messages": 456,
+    "f1": 0.9921082299887259,
+    "precision": 0.9887640449438202,
+    "recall": 0.995475113122172,
+    "per_label": {
+      "LOC": {
+        "precision": 0.9972451790633609,
+        "recall": 0.9945054945054945,
+        "f1-score": 0.9958734525447042,
+        "support": 364.0
+      },
+      "DATE": {
+        "precision": 0.9512195121951219,
+        "recall": 1.0,
+        "f1-score": 0.975,
+        "support": 78.0
+      }
+    },
+    "f1_per_language": {
+      "en": 0.9863013698630138,
+      "fr": 0.9977728285077951
+    },
+    "mistakes": [
+      {
+        "lang": "en",
+        "text": "flight Nabeul Zarzis today",
+        "true": [
+          [
+            "Nabeul",
+            "LOC"
+          ],
+          [
+            "Zarzis",
+            "LOC"
+          ],
+          [
+            "today",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "Nabeul Zarzis",
+            "LOC"
+          ],
+          [
+            "today",
+            "DATE"
+          ]
+        ]
+      },
+      {
+        "lang": "en",
+        "text": "What are ticket prices to Zarzis like this summer?",
+        "true": [
+          [
+            "Zarzis",
+            "LOC"
+          ],
+          [
+            "this summer",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "Zarzis",
+            "LOC"
+          ],
+          [
+            "like",
+            "DATE"
+          ],
+          [
+            "this summer",
+            "DATE"
+          ]
+        ]
+      },
+      {
+        "lang": "en",
+        "text": "Are exchange offices in Paris open on Sundays?",
+        "true": [
+          [
+            "Paris",
+            "LOC"
+          ]
+        ],
+        "predicted": [
+          [
+            "Paris",
+            "LOC"
+          ],
+          [
+            "Sundays",
+            "DATE"
+          ]
+        ]
+      },
+      {
+        "lang": "en",
+        "text": "Do trains run between Tunis and Sfax on Sundays?",
+        "true": [
+          [
+            "Sfax",
+            "LOC"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ]
+        ],
+        "predicted": [
+          [
+            "Sfax",
+            "LOC"
+          ],
+          [
+            "Sundays",
+            "DATE"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ]
+        ]
+      },
+      {
+        "lang": "fr",
+        "text": "Quelle météo est prévue à Genève pour les prochains jours ?",
+        "true": [
+          [
+            "Genève",
+            "LOC"
+          ]
+        ],
+        "predicted": [
+          [
+            "Genève",
+            "LOC"
+          ],
+          [
+            "les prochains jours",
+            "DATE"
+          ]
+        ]
+      }
+    ]
+  },
+  "challenge": {
+    "messages": 40,
+    "f1": 0.9241379310344827,
+    "precision": 0.9436619718309859,
+    "recall": 0.9054054054054054,
+    "per_label": {
+      "LOC": {
+        "precision": 0.9555555555555556,
+        "recall": 0.9347826086956522,
+        "f1-score": 0.945054945054945,
+        "support": 46.0
+      },
+      "DATE": {
+        "precision": 0.9230769230769231,
+        "recall": 0.8571428571428571,
+        "f1-score": 0.888888888888889,
+        "support": 28.0
+      }
+    },
+    "f1_per_language": {
+      "en": 0.9041095890410958,
+      "fr": 0.9444444444444445
+    },
+    "mistakes": [
+      {
+        "lang": "en",
+        "text": "Train from Tunis to Beja tomorrow morning",
+        "true": [
+          [
+            "Beja",
+            "LOC"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ],
+          [
+            "tomorrow morning",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "Beja",
+            "LOC"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ],
+          [
+            "tomorrow",
+            "DATE"
+          ]
+        ]
+      },
+      {
+        "lang": "en",
+        "text": "flight jrba paris tmrw",
+        "true": [
+          [
+            "jrba",
+            "LOC"
+          ],
+          [
+            "paris",
+            "LOC"
+          ],
+          [
+            "tmrw",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "jrba paris",
+            "LOC"
+          ],
+          [
+            "tmrw",
+            "LOC"
+          ]
+        ]
+      },
+      {
+        "lang": "fr",
+        "text": "Que faire à Sbeitla pendant le Ramadan ?",
+        "true": [
+          [
+            "Ramadan",
+            "DATE"
+          ],
+          [
+            "Sbeitla",
+            "LOC"
+          ]
+        ],
+        "predicted": [
+          [
+            "Sbeitla",
+            "LOC"
+          ]
+        ]
+      },
+      {
+        "lang": "fr",
+        "text": "Train de Tunis à Béja demain matin",
+        "true": [
+          [
+            "Béja",
+            "LOC"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ],
+          [
+            "demain matin",
+            "DATE"
+          ]
+        ],
+        "predicted": [
+          [
+            "Béja",
+            "LOC"
+          ],
+          [
+            "Tunis",
+            "LOC"
+          ],
+          [
+            "demain",
+            "DATE"
+          ]
+        ]
+      },
+      {
+        "lang": "fr",
+        "text": "vol djrba paris dmain",
+        "true": [
+          [
+            "djrba",
+            "LOC"
+          ],
+          [
+            "dmain",
+            "DATE"
+          ],
+          [
+            "paris",
+            "LOC"
+          ]
+        ],
+        "predicted": [
+          [
+            "dmain",
+            "DATE"
+          ],
+          [
+            "paris",
+            "LOC"
+          ]
+        ]
+      }
+    ]
+  },
+  "local_recheck": {
+    "run": "2026-12-03_201158",
+    "note": "python -m src.ner.train --evaluate on the PC (fp16 file -> 32-bit): identical to Colab",
+    "val_f1": 0.9921082299887259,
+    "challenge_f1": 0.9241379310344827
+  },
+  "place_pipeline_val": {
+    "note": "NER + rules (src/ner/rules.py): messages whose places all resolve to the right canonical city",
+    "without_split_rule": "324/325",
+    "with_split_rule": "325/325"
+  }
+}

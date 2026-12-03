@@ -152,6 +152,31 @@ def test_extract_slots_keyword_style_two_places_origin_then_destination():
     assert [p["role"] for p in s["places"]] == ["origin", "destination"]
 
 
+@pytest.mark.parametrize("text, joined, expected", [
+    ("flight tunis paris tomorrow", "tunis paris", [("tunis", "Tunis", "origin"), ("paris", "Paris", "destination")]),
+    ("flight jrba paris", "jrba paris", [("jrba", "Djerba", "origin"), ("paris", "Paris", "destination")]),  # typo
+    ("train sfax gabes", "sfax gabes", [("sfax", "Sfax", "origin"), ("gabes", "Gabes", "destination")]),
+])
+def test_two_places_joined_by_the_ner_are_split(text, joined, expected):
+    # the NER sometimes returns two side-by-side places as ONE entity (few such examples in train)
+    s = extract_slots(text, TODAY, entities(text, locs=[joined]))
+    assert [(p["text"], p["canonical"], p["role"]) for p in s["places"]] == expected
+    assert all(text[p["start"]:p["start"] + len(p["text"])] == p["text"] for p in s["places"])   # offsets right
+    assert s["to_confirm"] == []
+
+
+@pytest.mark.parametrize("place, canonical, status", [
+    ("new york", "New York", "ok"),          # a known place as a whole is never cut
+    ("ain draham", "Ain Draham", "ok"),
+    ("la marsa", None, "unknown"),           # "la" is not a place: no split, stays unknown
+    ("hammamet sud", "Hammamet", "ask"),     # "sud" is not a place: no split, still asked
+])
+def test_multi_word_places_that_must_not_be_split(place, canonical, status):
+    text = f"hotel in {place}"
+    s = extract_slots(text, TODAY, entities(text, locs=[place]))
+    assert [(p["text"], p["canonical"], p["status"]) for p in s["places"]] == [(place, canonical, status)]
+
+
 def test_extract_slots_country_found_by_the_safety_net_when_ner_finds_nothing():
     s = extract_slots("visa process to europe", TODAY, entities=[])
     assert s["places"][0]["canonical"] == "Schengen area" and s["places"][0]["kind"] == "region"
