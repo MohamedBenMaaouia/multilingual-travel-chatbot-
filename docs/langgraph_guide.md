@@ -658,6 +658,10 @@ Key principles:
 5. **Observable**: every decision and its timing is visible (debug panel, traces), every path tested by scenarios.
 
 The concrete version of Level 10 for our chatbot is in [`agentic_architecture.md`](agentic_architecture.md).
+It keeps the 4 stages but is simpler than this sketch: the dialogue manager (our Supervisor) uses **rules only**
+(unclear messages go to the Chat agent), the clarifier asks **without `interrupt`** (the answer comes back as a
+normal message, so it goes through the Understanding agent), and there is no multi-intent branch, human handoff
+or user-profile store.
 
 ---
 

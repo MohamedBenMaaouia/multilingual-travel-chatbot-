@@ -18,7 +18,7 @@ Out of scope: any other language, payment, real bookings, voice.
 1. **No real external data APIs.** Never call OpenWeatherMap, ExchangeRate-API, flight or hotel APIs. All travel data comes from generated files in `data/mock_api/`, served through mock functions with API-like signatures so they could be swapped for real providers later.
 2. **Local LLM only:** Ollama with `mistral:7b-instruct`. No paid or hosted LLM APIs.
 3. **Transformer fine-tuning runs on Google Colab**, but the training code is a **script in the repo**; the Colab notebook is only a thin launcher (clone, install, run the script, download the model into `models/`). Everything else (sklearn, inference, the app) runs locally.
-4. **Training is done the "slim professional" way (decided by the user, 2026-12-03), not in notebooks:** one script per model + a small YAML config with every setting; each run writes its own folder `runs/<model>/<date-time>/` (config, `metrics.json`, `report.md` with tables + figures, log). Pretrained models we only use (no training) get an evaluation script in the same style. Deliberately NOT used (overkill): DVC, MLflow, Optuna, model registry, CI. Old training notebooks are deleted **each together with its replacement** (01 → lid.176 step ✅, 02 → travel filter evaluation script ✅, 03 → MLP script ✅, 04 → NER script + launcher ✅). A small notebook for quick interactive testing of the trained models (loads them, trains nothing) will be added. The brief separately asks for a **double-annotation sample (~100 rows) with an agreement rate**; that is a small evaluation task for later.
+4. **Training is done the "slim professional" way (decided by the user, 2026-12-03), not in notebooks:** one script per model + a small YAML config with every setting; each run writes its own folder `runs/<model>/<date-time>/` (config, `metrics.json`, `report.md` with tables + figures, log). Pretrained models we only use (no training) get an evaluation script in the same style. Deliberately NOT used (overkill): DVC, MLflow, Optuna, model registry, CI. Old training notebooks are deleted **each together with its replacement** (01 → lid.176 step ✅, 02 → travel filter evaluation script ✅, 03 → MLP script ✅, 04 → NER script + launcher ✅). `notebooks/quick_test.ipynb` tries every trained model and the whole bot by hand (loads them, trains nothing, writes no file; today fixed to 2026-11-25 so its saved outputs never change). The brief separately asks for a **double-annotation sample (~100 rows) with an agreement rate**; that is a small evaluation task for later.
 5. **No timelines and no formal methodology** (ignore CRISP-DM and any schedule in the original brief).
 6. **Ask, don't decide silently**, when a choice is the user's to make (see "Decisions" below).
 
@@ -39,7 +39,7 @@ Out of scope: any other language, payment, real bookings, voice.
 
 ## Architecture (Module 5: LangGraph, agentic)
 
-- **Orchestrator = LangGraph, agentic (decided by the user).** The user wants the agentic workflow used well: specialist agents, robust state management, scenario handling for unpredictable users, and LLM orchestration where it adds value. Design: `docs/agentic_architecture.md` (v2, approved and built). Learning guide: `docs/langgraph_guide.md` (features verified on LangGraph 1.2.24; node `timeout` works only on async nodes).
+- **Orchestrator = LangGraph, agentic (decided by the user).** The user wants the agentic workflow used well: specialist agents, robust state management, scenario handling for unpredictable users, and LLM orchestration where it adds value. Design: `docs/agentic_architecture.md` (v2.1, built; rewritten 2026-12-04 to match the code, with the graph drawn from `draw_mermaid()`). Learning guide: `docs/langgraph_guide.md` (features verified on LangGraph 1.2.24; node `timeout` works only on async nodes).
 - 4 stages, graph in `src/pipeline/graph.py`:
   ① **Understanding agent** (`understanding.py`, subgraph): language (lid.176) ∥ NER + rules → classifier ∥ travel filter (Mistral, prompt v3), in parallel → a "message card".
   ② **Supervisor** (`supervisor.py`, pure rules using memory): A = answer to our pending question, B = follow-up / correction, C = new question or chat; doubtful place → ask; required info per subcategory missing → Clarifier.
@@ -94,7 +94,7 @@ The repo root is this folder (`travel chatbot/`).
 ```
 configs/          # one YAML per training / evaluation script (every setting)
 data/{lexicons,templates,external,generated,processed,challenge,mock_api}/
-notebooks/        # thin Colab launchers + (later) a quick-testing notebook; no training code
+notebooks/        # thin Colab launcher (04, NER) + quick_test.ipynb; no training code
 models/           # trained / downloaded models (gitignored)
 runs/             # one folder per training / evaluation run (gitignored; final metrics copied to eval/metrics/)
 src/{data_gen,preprocessing,lang_detect,travel_filter,classifier,ner,mock_api,llm,pipeline,app}/  + run_utils.py, labels.py
@@ -128,7 +128,7 @@ tests/            # unit, model, scenario, smoke-training and end-to-end tests
 - **Tests** (`pytest` = all but slow, ~70 s; `pytest -m slow` = end-to-end with real Mistral, ~3 min): `conftest.py` (TODAY = 2026-11-25, fixtures `ollama`, `fake_llm`), `test_tools`, `test_rules`, `test_supervisor`, `test_experts`, `test_replies`, `test_models`, `test_scenarios`, `test_training` (smoke training; the NER one uses a tiny random XLM-R, no download), `test_end_to_end`.
 - Still open: which optional modules to build (7, 9); a labelling rule for flight_price vs flight_search; improvements listed in `docs/open_issues.md` (to revisit at the end).
 
-## Current status: rebuild for English + French (2026-12-03; each step approved by the user before it starts)
+## Current status: rebuild for English + French done (2026-12-03 → 12-04; each step approved by the user before it started)
 
 1. ✅ **Data:** `LANGS = ["en", "fr"]`; lexicons, templates, GPT file, generated files, challenge sets (40 lines each) and `gpt_prompt.md` cleaned; re-running the generators reproduces the files exactly; clean re-split (numbers above), leakage 0.
 2. ✅ **Language detection = lid.176** (`models/lang_detect/lid.176.ftz`, 938 KB, gitignored; URL in `evaluate.py`). Sets: train + val, challenge (40), `data/challenge/lang_short_messages.jsonl` (40 greetings / one-word replies, user-approved). Reading B: train+val 99.8%, challenge 95%, short messages 95%. Metrics: `eval/metrics/lang_detect_lid176.json`. Bot code and tests cleaned; Supervisor bug fixed (`FILLER_WORDS`: "non, après-demain" corrects the date).
@@ -136,9 +136,12 @@ tests/            # unit, model, scenario, smoke-training and end-to-end tests
 4. ✅ **NER retrained with the script** (Colab T4, run `2026-12-03_185809`, epoch 4 of 5): train F1 100.0%, **val 99.2%** (LOC 99.6, DATE 97.5; en 98.6 / fr 99.8), **challenge 92.4%** (LOC 94.5, DATE 88.9); identical when re-checked locally. Side-by-side places fixed by the `split_two_places()` rule (val places right in 325/325 messages). Metrics: `eval/metrics/ner_xlmr.json`. `accelerate==1.16.0` pinned.
    Then a **full cleanup** of the removed language: travel filter prompts + few-shot examples (8 replaced by en/fr train messages, approved by the user), rejection word lists in `entity_matcher.py` (generators re-run: identical output), docs, comments, this file, `PROJECT_PLAN.md`. Side effect: the new English currency example fixed the known filter failure ("how much is 200 euros in dinars?" now passes; its strict xfail test became a normal test).
 5. ✅ **Travel filter evaluated with the script** (v2 removed from the code; the prompts sent to Mistral are unchanged). **v3 on val: accuracy 96.5%, F1 non-travel 89.5% (precision 81.9, recall 98.6), false rejection rate 3.9% (15 of 387), 1 non-travel let through, 0 unclear; en 96.9 / fr 96.1; challenge 40/40; 1.53 s per message.** v1 baseline: accuracy 78.7%, F1 55.3%, false rejections 22.7%, 15 unclear, challenge 30/40, 0.82 s. Remaining refusals: payment, food, buying currency, cost of living (open issue 2). **User's decision: keep v3 unchanged, no currency rule** (the refused currency questions have no amount; tuning on val mistakes would make val optimistic). Metrics: `eval/metrics/travel_filter_llm.json`. Notebook 02, `eval/predictions/` and the old filter metrics deleted.
-6. Quick-testing notebook, docs (architecture), this file.
+6. ✅ **Quick-testing notebook + docs:** `notebooks/quick_test.ipynb` (§1–7: lid.176, filter, NER + rules, classifier, mock tools, two conversations through `handle_query`, a free cell), executed headless and committed with its outputs. `docs/agentic_architecture.md` rewritten to match the code (lid.176, Clarifier without `interrupt`, Clarifier / Chat agent → END, experts as plain nodes, no Supervisor LLM: classifier < 60% → Chat agent, language check flagged only, measured times) + the graph drawn from the code (24 edges, checked against `get_graph(xray=1)`); a note in `langgraph_guide.md` on how our build differs from its Level 10 sketch.
+   Seen in the notebook run, **not fixed yet** (to discuss with the user): the Chat agent refuses a recipe but then writes it; after a follow-up ("and in tozeur?") the Responder also re-describes the previous city with the new city's numbers; "du 20 au 23 décembre" leaves "du 20" unresolved; a correction reply said "pour le lendemain et demain".
 
 Tests now: 206 + 8 slow pass.
+
+**Next (nothing started; the user chooses):** fixes for the problems above; final evaluation on the test set; double-annotation sample (~100 rows) with an agreement rate; optional modules 7 / 9; human evaluation (30 queries, ≥ 3.5/5); flight_price vs flight_search labelling rule; open issues 1–4.
 
 ## Conventions
 

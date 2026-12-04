@@ -287,7 +287,7 @@ travel-chatbot/
 │   ├── generated/         # raw generated queries (template + LLM)
 │   ├── processed/         # cleaned, masked, verified, split (train/val/test .jsonl)
 │   └── mock_api/          # weather.csv, flights.csv, hotels.csv, exchange_rates.json
-├── notebooks/             # Colab launchers for fine-tuning
+├── notebooks/             # Colab launcher for fine-tuning + quick_test.ipynb (no training)
 ├── models/                # saved trained models (gitignored if large)
 ├── src/
 │   ├── data_gen/          # template filling, LLM generation, review tool
