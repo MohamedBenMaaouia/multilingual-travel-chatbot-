@@ -90,6 +90,34 @@ def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_eve
     assert chat_agent.SITUATIONS["unclear"] in fake.messages[0]["content"]
 
 
+@pytest.mark.parametrize("text, lang", [("give me a couscous recipe", "en"), ("qui est le maire de Lyon ?", "fr")])
+def test_chat_agent_refuses_off_topic_with_the_template_without_mistral(monkeypatch, stream_events, text, lang):
+    # Mistral used to say "I can only help with travel" and then write the recipe anyway
+    mistral_says(monkeypatch, chat_agent, crash=True)                 # would fail the test if it were called
+    out = chat_agent.chat_agent_node({"text": text, "conv_lang": lang, "history": [],
+                                      "route_reason": "C: travel filter says OTHER"}, RUNTIME)
+    assert out["reply"] == chat_agent.REFUSAL[lang] and stream_events == []
+
+
+@pytest.mark.parametrize("text, small_talk", [
+    ("hello", True), ("merci beaucoup !", True), ("good morning, how are you?", True), ("au revoir, bonne journée", True),
+    ("see you later", True), ("tu peux m'aider ?", True),
+    ("give me a couscous recipe", False), ("hello, can you give me a cake recipe please", False),   # 7+ words
+    ("who won the match yesterday?", False), ("comment ouvrir un compte bancaire en ligne ?", False),
+])
+def test_small_talk_detection(text, small_talk):
+    assert chat_agent.is_small_talk(text) == small_talk
+
+
+def test_no_off_topic_training_message_counts_as_small_talk():
+    import json
+    from src.run_utils import ROOT
+    other = [json.loads(line)["text"] for split in ("train", "val")
+             for line in open(ROOT / "data" / "processed" / f"{split}.jsonl", encoding="utf-8")
+             if not json.loads(line)["is_travel"]]
+    assert [t for t in other if chat_agent.is_small_talk(t)] == ["Hey, are you there?"]    # the only real greeting
+
+
 # ---------- Responder: the numbers check ----------
 
 @pytest.mark.parametrize("reply, numbers", [
@@ -146,6 +174,19 @@ def test_responder_sends_defaults_and_data_to_mistral(monkeypatch, stream_events
     responder.responder_node(STATE, RUNTIME)
     request = fake.messages[-1]["content"]
     assert 'DEFAULTS: {"origin": "Tunis"}' in request and '"price_tnd": 415' in request
+    assert 'REQUEST: {"subject": "flight_search", "origin": "Tunis", "destination": "Paris"' in request
+
+
+def test_responder_request_after_a_follow_up(monkeypatch, stream_events):
+    # Mistral must not see the previous question: it used to answer both (Djerba AND Tozeur)
+    fake = mistral_says(monkeypatch, responder, "ok")
+    history = [{"role": "user", "text": "what's the weather in djerba in july?"}, {"role": "bot", "text": "..."},
+               {"role": "user", "text": "and in tozeur?"}]
+    result = {"topic": "weather", "tool": "get_weather", "arguments": {"city": "Tozeur", "date": "2027-07-15"},
+              "defaults_used": {}, "data": {"found": True, "city": "Tozeur", "temp_min": 26, "temp_max": 41}}
+    responder.responder_node({"conv_lang": "en", "result": result, "history": history}, RUNTIME)
+    request = fake.messages[-1]["content"]
+    assert request.startswith("Latest message: and in tozeur?\n") and "djerba" not in request.lower()
 
 
 # ---------- Responder: preparing the data and the data card ----------
@@ -162,3 +203,4 @@ def test_prepare_data_keeps_5_hotels_and_drops_facilities_unless_asked():
 def test_data_card_not_found_in_french():
     card = data_card({"found": False, "reason": "no flight on this date"}, "fr")
     assert card == "Désolé, je n'ai rien trouvé :\nraison: no flight on this date"
+

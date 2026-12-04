@@ -242,7 +242,8 @@ puts it in the waiting slot. With `interrupt`, the answer would skip the Underst
 unclear messages (`chat_agent.py`). **Mistral writes a short reply** (streamed) in the conversation's language,
 guided by 6 solved examples (a greeting/thanks, an off-topic question and an unclear message, in English and French):
 - greeting / thanks → friendly reply + "how can I help with your trip?"
-- off-topic → polite "I can only help with travel" (it does not answer the question)
+- off-topic → a **fixed** polite refusal, no LLM (Mistral used to refuse and then answer anyway, e.g. a whole
+  recipe). Off-topic = the filter said OTHER and the message is not short small talk (`is_small_talk()`)
 - unclear → asks what they need for their trip
 
 The language is given to Mistral by the Supervisor; Mistral never chooses it. If Mistral fails (Ollama down,
@@ -269,8 +270,9 @@ flowchart LR
     class P,W,CHK,T answer
 ```
 
-- **Prompt:** instructions + 4 solved examples (en/fr, found and not found) + the last user messages + the
-  defaults used + the data as JSON. Mistral must use only the facts in the data and say what it assumed
+- **Prompt:** instructions + 6 solved examples (3 en / 3 fr: found, not found, a follow-up, a correction) + the
+  **latest** message + REQUEST (subject + the expert's arguments) + the defaults used + the data as JSON. Older
+  messages are not shown: Mistral used to answer the previous question too. Mistral must use only the facts in the data and say what it assumed
   ("departing from Tunis").
 - **Streamed:** the words appear while Mistral writes, the first ones after ~3–5 s. A short answer takes ~10–20 s
   in total, a list of hotels or flights 25–45 s (measured warm, it varies with the GPU's state; see `open_issues.md` #3).

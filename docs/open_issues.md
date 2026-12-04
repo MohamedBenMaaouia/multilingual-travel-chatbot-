@@ -55,3 +55,10 @@ Not chosen (B): add keyword-style templates with two places (mainly English), re
 
 **Still wrong (model, not fixed):** "tmrw" labelled as a place; "djrba" in "vol djrba paris dmain" not found at all;
 "tomorrow morning" / "demain matin" found as "tomorrow" / "demain" only (harmless: the rules drop the time of day).
+
+## 5. The Responder can name the wrong weekday
+
+Mistral 7B cannot work out weekdays: for "non, après-demain" (Friday 27 November) it wrote "samedi 27 novembre".
+The numbers check cannot see it (27 is right). Writing the weekday next to the date in the prompt
+("2026-11-27 (Friday)") did not help, so it was not kept. Possible fix: add the weekday to the date in the data
+card / prompt in the user's language and tell Mistral to copy it, or forbid weekday names unless the user wrote one.

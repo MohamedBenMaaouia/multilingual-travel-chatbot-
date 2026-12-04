@@ -1,11 +1,18 @@
 """Stage 3 - the Chat agent: everything that is not a travel request.
 
-Greetings, thanks, off-topic questions, and messages the Supervisor found unclear. Mistral writes a short reply
-in the conversation's language; the reply is STREAMED (sent piece by piece to the app while Mistral writes),
-so the first words appear after ~1 s even though the whole reply takes ~5-10 s on our GPU.
+Greetings, thanks, off-topic questions, and messages the Supervisor found unclear.
 
-The fallback is for FAILURES only (Ollama down, an error, or a call stuck for 60 s), never for slowness.
+    greeting / thanks / goodbye   Mistral writes a short friendly reply (streamed)
+    unclear message               Mistral asks what they need for their trip (streamed)
+    off-topic request             a FIXED polite refusal, no LLM. Mistral 7B sometimes wrote "I can only help with
+                                  travel" and then answered anyway (a whole couscous recipe), so the refusal must
+                                  not come from it. Instant, and it can never leak an answer.
+
+"Off-topic" = the travel filter said OTHER and the message is not small talk (see is_small_talk()).
+Mistral's reply is STREAMED (sent piece by piece to the app while it writes): the first words appear after ~1-3 s.
+Its fallback is for FAILURES only (Ollama down, an error, or a call stuck for 60 s), never for slowness.
 """
+import re
 import time
 
 from langgraph.config import get_stream_writer
@@ -47,11 +54,41 @@ FALLBACK = {
     "fr": "Je suis votre assistant de voyage. Comment puis-je vous aider pour votre voyage ?",
 }
 
+# Small talk = a short message (at most SMALL_TALK_MAX_WORDS words) with one of these words or phrases.
+# Anything else the travel filter calls OTHER is an off-topic request and gets the fixed refusal.
+SMALL_TALK_WORDS = {"hello", "hi", "hey", "morning", "evening", "thanks", "thank", "thx", "cheers", "bye",
+                    "goodbye", "ok", "okay", "great", "perfect", "cool", "nice", "bonjour", "bonsoir", "salut",
+                    "coucou", "merci", "revoir", "parfait", "super", "génial", "d'accord", "bonne", "journée",
+                    "yes", "no", "please", "oui", "non", "stp", "svp", "bientôt"}
+SMALL_TALK_PHRASES = ("how are you", "are you there", "who are you", "see you", "what can you do", "help me",
+                      "ça va", "comment allez", "qui es-tu", "qui êtes-vous", "tu es là", "m'aider", "à plus")
+SMALL_TALK_MAX_WORDS = 6
+
+REFUSAL = {
+    "en": "Sorry, I can only help with travel: flights, hotels, local transport, weather, things to do, visas, "
+          "currency exchange and trip budgets. How can I help with your trip?",
+    "fr": "Désolé, je ne peux vous aider que pour vos voyages : vols, hôtels, transports sur place, météo, "
+          "activités, visas, change et budget. Comment puis-je vous aider pour votre voyage ?",
+}
+
+
+def is_small_talk(text):
+    """Greeting, thanks, goodbye, 'how are you?'...: a short message with a small-talk word or phrase."""
+    low = text.lower().replace("’", "'")
+    words = re.findall(r"[\w']+", low)
+    return len(words) <= SMALL_TALK_MAX_WORDS and (bool(SMALL_TALK_WORDS & set(words))
+                                                   or any(p in low for p in SMALL_TALK_PHRASES))
+
 
 def chat_agent_node(state: ChatState, runtime: Runtime[Context]):
     t = time.perf_counter()
     lang = state.get("conv_lang") or "en"
-    situation = SITUATIONS["unclear" if "unclear" in state.get("route_reason", "") else "other"]
+    unclear = "unclear" in state.get("route_reason", "")
+    if not unclear and not is_small_talk(state["text"]):            # off-topic request: fixed refusal, no LLM
+        reply = REFUSAL[lang]
+        return {"reply": reply, "history": [{"role": "bot", "text": reply}],
+                "timings": {"chat_agent": time.perf_counter() - t}}
+    situation = SITUATIONS["unclear" if unclear else "other"]
     # The language is always decided by the Supervisor (conv_lang), never guessed by Mistral.
     language = LANGUAGE_NAMES[lang]
     messages = [{"role": "system", "content": CHAT_PROMPT.format(situation=situation, language=language)}]

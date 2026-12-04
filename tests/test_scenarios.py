@@ -147,5 +147,5 @@ def test_two_conversations_have_separate_memories(app):
 def test_the_responder_receives_the_conversation_defaults_and_data(chat, fake_llm):
     chat.say("flights to paris on friday?")
     request = fake_llm[-1][-1]["content"]                # last prompt sent to the (fake) Responder
-    assert "Conversation: flights to paris on friday?" in request
+    assert "Latest message: flights to paris on friday?" in request
     assert 'DEFAULTS: {"origin": "Tunis"}' in request and '"destination": "Paris"' in request

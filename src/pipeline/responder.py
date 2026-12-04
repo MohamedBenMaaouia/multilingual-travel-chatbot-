@@ -1,7 +1,8 @@
 """Stage 4 - the Responder: turn the expert's `result` into the reply, in the conversation's language.
 
     1. prepare the data   keep what answers the question (5 cheapest hotels, facilities only if asked...)
-    2. build the prompt   instructions + few-shot examples + the conversation + DEFAULTS + DATA (as JSON text)
+    2. build the prompt   instructions + few-shot examples + the latest message + REQUEST (subject + the expert's
+                          arguments) + DEFAULTS + DATA (as JSON text)
     3. Mistral writes     streamed (the app shows the words while they are written)
     4. check              numbers: every number in the reply must exist in the data -> otherwise REPLACE (user's choice)
                           language: lid.176 on the reply -> only FLAGGED in reply_checks (user's choice)
@@ -23,33 +24,62 @@ from src.pipeline.state import ChatState, Context
 SYSTEM_PROMPT = """You are the assistant of a travel agency. Answer the user's request in {language}.
 Use ONLY the facts in DATA. Never invent a number, a name or a time. Prices are in TND (Tunisian dinars).
 If DATA says "found": false, explain the reason simply and offer what DATA suggests (other dates, the cheapest price...).
+REQUEST says exactly what to answer: the subject, and the places, dates and amounts used to get DATA. Answer only
+that: never talk about a place that is not in REQUEST or DATA, even if it came up earlier in the conversation.
+Name dates as real dates (for example "Friday, November 27").
 If DEFAULTS is not empty, say what you assumed (for example "departing from Tunis").
 Climate data is a monthly average, not a forecast for that exact day.
 Never add a translation or anything in brackets."""
 
-# Solved examples (DATA -> answer): two per language, found and not found.
+# Solved examples (DATA -> answer), 3 per language: found and not found, + a follow-up (fr) that must talk only about
+# the new city (Mistral used to describe the previous city too, with the new city's numbers) + a correction (en) that
+# simply answers for the new date (Mistral used to echo the user's "non" as "I found nothing").
 FEW_SHOT = [
-    ("Conversation: flights to paris friday\nDEFAULTS: {\"origin\": \"Tunis\"}\n"
+    ("Latest message: flights to paris friday\n"
+     "REQUEST: {\"subject\": \"flight_search\", \"origin\": \"Tunis\", \"destination\": \"Paris\", \"date\": \"2026-11-27\"}\n"
+     "DEFAULTS: {\"origin\": \"Tunis\"}\n"
      "DATA: {\"origin\": \"Tunis\", \"destination\": \"Paris\", \"date\": \"2026-11-27\", \"found\": true, \"flights\": ["
      "{\"airline\": \"Transavia\", \"departure\": \"19:40\", \"arrival\": \"22:05\", \"price_tnd\": 415, \"checked_bag_kg\": 0}, "
      "{\"airline\": \"Tunisair\", \"departure\": \"19:45\", \"arrival\": \"22:10\", \"price_tnd\": 555, \"checked_bag_kg\": 23}]}",
      "Departing from Tunis, there are 2 flights to Paris on Friday, November 27: Transavia at 19:40, arriving at 22:05, "
      "for 415 TND without a checked bag, and Tunisair at 19:45, arriving at 22:10, for 555 TND with a 23 kg bag included."),
-    ("Conversation: hotel a tozeur pas cher, moins de 50 dinars\nDEFAULTS: {\"nights\": 1}\n"
+    ("Latest message: hotel a tozeur pas cher, moins de 50 dinars\n"
+     "REQUEST: {\"subject\": \"hotel_price\", \"city\": \"Tozeur\", \"checkin\": \"2026-12-01\", \"checkout\": \"2026-12-02\", "
+     "\"max_price\": 50}\nDEFAULTS: {\"nights\": 1}\n"
      "DATA: {\"city\": \"Tozeur\", \"checkin\": \"2026-12-01\", \"checkout\": \"2026-12-02\", \"nights\": 1, \"found\": false, "
      "\"reason\": \"no hotel under 50 TND per night\", \"cheapest_tnd\": 145}",
      "Je n'ai trouvé aucun hôtel à Tozeur à moins de 50 TND la nuit pour le 1er décembre : le moins cher commence à "
      "145 TND la nuit. J'ai compté une seule nuit, dites-moi si vous restez plus longtemps."),
-    ("Conversation: météo à djerba en juillet ?\nDEFAULTS: {}\n"
+    ("Latest message: météo à djerba en juillet ?\n"
+     "REQUEST: {\"subject\": \"weather\", \"city\": \"Djerba\", \"date\": \"2026-07-15\"}\nDEFAULTS: {}\n"
      "DATA: {\"found\": true, \"city\": \"Djerba\", \"date\": \"2026-07-15\", \"temp_min\": 24, \"temp_max\": 33, "
      "\"condition\": \"sunny\", \"rain_days\": 0, \"sea_temp\": 26, \"note\": \"monthly climate average, not a day forecast\"}",
      "À Djerba en juillet, il fait chaud et ensoleillé : entre 24 et 33 °C, la mer est à 26 °C et il ne pleut pas. "
      "C'est une moyenne du mois, pas une prévision pour un jour précis."),
-    ("Conversation: any flight from djerba to brussels on friday?\nDEFAULTS: {}\n"
+    ("Latest message: any flight from djerba to brussels on friday?\n"
+     "REQUEST: {\"subject\": \"flight_search\", \"origin\": \"Djerba\", \"destination\": \"Brussels\", \"date\": \"2026-11-27\"}\n"
+     "DEFAULTS: {}\n"
      "DATA: {\"origin\": \"Djerba\", \"destination\": \"Brussels\", \"date\": \"2026-11-27\", \"found\": false, "
      "\"reason\": \"this route only flies in summer (April to October)\"}",
      "There are no flights between Djerba and Brussels on Friday, November 27: this route only flies in summer, "
      "from April to October."),
+    ("Latest message: et à tozeur ?\n"
+     "REQUEST: {\"subject\": \"weather\", \"city\": \"Tozeur\", \"date\": \"2027-01-15\"}\nDEFAULTS: {}\n"
+     "DATA: {\"found\": true, \"city\": \"Tozeur\", \"date\": \"2027-01-15\", \"temp_min\": 5, \"temp_max\": 17, "
+     "\"condition\": \"sunny\", \"rain_days\": 2, \"sea_temp\": null, \"note\": \"monthly climate average, not a day forecast\"}",
+     "À Tozeur en janvier, il fait beau : entre 5 et 17 °C, avec environ 2 jours de pluie dans le mois. "
+     "C'est une moyenne du mois, pas une prévision pour un jour précis."),
+    ("Latest message: no, rather on december 5\n"
+     "REQUEST: {\"subject\": \"hotel_search\", \"city\": \"Hammamet\", \"checkin\": \"2026-12-05\", \"checkout\": \"2026-12-06\"}\n"
+     "DEFAULTS: {\"nights\": 1}\n"
+     "DATA: {\"city\": \"Hammamet\", \"checkin\": \"2026-12-05\", \"checkout\": \"2026-12-06\", \"nights\": 1, \"found\": true, "
+     "\"hotels\": [{\"name\": \"Dar Nour\", \"stars\": 3, \"price_per_night_tnd\": 145, \"board\": \"bed_and_breakfast\", "
+     "\"rating\": 6.3}, {\"name\": \"Yasmine Beach Resort\", \"stars\": 3, \"price_per_night_tnd\": 165, "
+     "\"board\": \"bed_and_breakfast\", \"rating\": 7.0}]}",
+     "For December 5 in Hammamet, here are the cheapest hotels:\n"
+     "- Dar Nour (3 stars), 145 TND per night with breakfast, rating 6.3\n"
+     "- Yasmine Beach Resort (3 stars), 165 TND per night with breakfast, rating 7.0\n"
+     "I counted one night: tell me if you are staying longer."),
 ]
 
 
@@ -145,13 +175,19 @@ def data_card(data, lang):
 
 # ---------- the node ----------
 
+
 def responder_node(state: ChatState, runtime: Runtime[Context]):
     t = time.perf_counter()
     lang = state.get("conv_lang") or "en"
     result = state["result"]
     data = prepare_data(result)
     users = [h["text"] for h in state.get("history", []) if h["role"] == "user"][-3:]     # the request may span turns
-    request = (f"Conversation: {' / '.join(users)}\nDEFAULTS: {json.dumps(result['defaults_used'], ensure_ascii=False)}\n"
+    # Mistral sees only the LATEST message + the structured REQUEST (subject + the expert's arguments). It used to
+    # see the last 3 messages and then answered the old question too ("and in tozeur?" -> Djerba AND Tozeur).
+    # The 3 messages are still used by the numbers check (a number the user wrote may be repeated).
+    asked = {"subject": result["topic"], **result["arguments"]}
+    request = (f"Latest message: {users[-1] if users else ''}\nREQUEST: {json.dumps(asked, ensure_ascii=False)}\n"
+               f"DEFAULTS: {json.dumps(result['defaults_used'], ensure_ascii=False)}\n"
                f"DATA: {json.dumps(data, ensure_ascii=False)}")
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT.format(language=LANGUAGE_NAMES[lang])}]
