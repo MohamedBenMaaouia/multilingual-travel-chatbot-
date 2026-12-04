@@ -1,0 +1,40 @@
+{"lang": "en", "text": "hi!", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "en", "text": "thanks a lot", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "en", "text": "ok perfect", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "en", "text": "good morning, how are you?", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "en", "text": "bye, have a nice day", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "en", "text": "what's 50 dollars in dinars?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "en", "text": "can I use my Visa card in Istanbul?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "en", "text": "is it better to bring euros or dollars to Tunisia?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "en", "text": "how much cash should I carry for a week in Djerba?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "en", "text": "do hotels in Sousse take Apple Pay?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "en", "text": "my salary is 2000 euros, how can I save more?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "en", "text": "who is the mayor of Paris?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "en", "text": "what's the best football team in Sfax?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "en", "text": "should I invest my dinars in gold?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "en", "text": "how do I open a bank account online?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "en", "text": "is it hot in Djerba in July?", "is_travel": true, "note": "short travel question"}
+{"lang": "en", "text": "cheapest way from the airport to Hammamet?", "is_travel": true, "note": "short travel question"}
+{"lang": "en", "text": "Rome in March, good idea?", "is_travel": true, "note": "short travel question"}
+{"lang": "en", "text": "anything fun to do in Tozeur?", "is_travel": true, "note": "short travel question"}
+{"lang": "en", "text": "need a car in Monastir next week", "is_travel": true, "note": "short travel question"}
+{"lang": "fr", "text": "bonjour !", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "fr", "text": "merci beaucoup", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "fr", "text": "d'accord, parfait", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "fr", "text": "salut, ça va ?", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "fr", "text": "au revoir, bonne journée", "is_travel": false, "note": "greeting / thanks / acknowledgement"}
+{"lang": "fr", "text": "combien font 100 dollars en dinars ?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "fr", "text": "je peux payer par carte à Rome ?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "fr", "text": "vaut-il mieux emporter des euros ou des dollars en Turquie ?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "fr", "text": "il faut combien d'argent liquide pour une semaine à Djerba ?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "fr", "text": "les hôtels à Sousse acceptent les cartes ?", "is_travel": true, "note": "money or payment, phrased differently"}
+{"lang": "fr", "text": "mon loyer est de 800 euros, comment économiser ?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "fr", "text": "qui est le maire de Lyon ?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "fr", "text": "quel est le meilleur club de foot à Sfax ?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "fr", "text": "comment placer mes économies en dinars ?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "fr", "text": "comment ouvrir un compte bancaire en ligne ?", "is_travel": false, "note": "mentions a city or money, not travel"}
+{"lang": "fr", "text": "il fait chaud à Djerba en juillet ?", "is_travel": true, "note": "short travel question"}
+{"lang": "fr", "text": "comment aller de l'aéroport à Hammamet ?", "is_travel": true, "note": "short travel question"}
+{"lang": "fr", "text": "Rome en mars, bonne idée ?", "is_travel": true, "note": "short travel question"}
+{"lang": "fr", "text": "quoi faire à Tozeur ?", "is_travel": true, "note": "short travel question"}
+{"lang": "fr", "text": "location de voiture à Monastir la semaine prochaine", "is_travel": true, "note": "short travel question"}

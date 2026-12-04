@@ -77,7 +77,7 @@ The three branches run **at the same time** (in parallel), so the slow one (Mist
 | Language | `detect_language()` — Module 1 | `en` / `fr` + confidence |
 | Places & dates | `extract_entities()` + `extract_slots()` — Module 4 | Djerba (destination), 2026-11-27, 2 people, 300 TND... |
 | Subcategory | `classify()` — Module 3 | `flight_price` + confidence + 2nd choice |
-| Travel filter | `classify_travel()` — Module 2, **unchanged** (Mistral, JSON, 93.4% on val) | travel or other |
+| Travel filter | `classify_travel()` — Module 2, **unchanged** (Mistral, prompt v3, JSON; val accuracy 96.5%, 3.9% of travel questions refused) | travel or other |
 
 The filter looks at the message **alone**. Short messages that continue the conversation ("tomorrow", "and in Sousse?")
 are recognised by the Supervisor with the memory (section 3), not by the filter.

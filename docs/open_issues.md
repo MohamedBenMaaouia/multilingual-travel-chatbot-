@@ -24,10 +24,15 @@ search. Things to look at when we do it: how many previous messages to append, t
 prompt), re-measuring on val (val messages have no context, so a small set of multi-turn conversations is also
 needed), and whether the Supervisor's rule B can then rely on the filter again.
 
-## 2. Filter prompt v3 not re-measured on val
+## 2. Travel filter: payment and food questions sometimes refused
 
-v3 (v2 + "greetings, thanks and acknowledgements are OTHER") is the prompt the bot uses but has not been measured
-on the current val set yet. To be done by the travel filter evaluation script (rebuild step 5).
+Measured on val (run `2026-12-04_080846`, prompt v3): 15 of 387 travel questions refused (3.9%). Mostly payment
+("Does Apple Pay work in Berlin?", "Acceptez-vous les paiements sans contact ?", "Il faut prendre du liquide pour
+Mahdia"), food at a destination ("Où goûter la cuisine traditionnelle à Bizerte ?"), buying currency before a trip
+("Should I buy Saudi riyals before going to Dubai?") and cost of living for a tourist. Only 1 non-travel message
+let through. **Decision (user, 2026-12-04): keep v3 unchanged.** Adding examples chosen from val's mistakes would
+make the val numbers optimistic; a currency rule would not help (the refused currency questions have no amount).
+Possible later fix: a payment and a food example taken from train, judged on the test set at the end.
 
 ## 3. Speed
 

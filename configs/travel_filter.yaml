@@ -1,0 +1,12 @@
+# Module 2 - travel filter (Mistral via Ollama). Nothing is trained: the prompt is evaluated like a model.
+#   python -m src.travel_filter.evaluate              evaluate the version below
+#   python -m src.travel_filter.evaluate --version 1  evaluate another prompt version (here: the zero-shot baseline)
+# Ollama must be running (the client starts `ollama serve` itself if needed).
+
+model: mistral:7b-instruct
+version: 3                    # 3 = the prompt the chatbot uses (few-shot + forced JSON); 1 = zero-shot baseline
+                              # temperature 0 and seed 42 are fixed in src/llm/ollama_client.py: same answer every time
+
+sets:                         # the TEST set is never used here (final evaluation only)
+  val: data/processed/val.jsonl                              # 456 messages: 387 travel, 69 non-travel
+  challenge: data/challenge/travel_filter_challenge.jsonl    # hand-written tricky cases (approved by the user)
