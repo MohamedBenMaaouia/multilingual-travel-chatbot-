@@ -191,3 +191,16 @@ def test_extract_slots_doubtful_place_goes_to_to_confirm():
     text = "I want to go to sousee"
     s = extract_slots(text, TODAY, entities(text, locs=["sousee"]))
     assert s["to_confirm"] == ["sousee"]
+
+
+def test_a_text_with_nothing_similar_is_unknown_not_a_crash():
+    assert normalize_place("10")["status"] == "unknown"           # used to crash (no candidate at all)
+
+
+@pytest.mark.parametrize("text, dates", [
+    ("hôtels à Monastir du 10 au 12 décembre", ["2026-12-10", "2026-12-12"]),   # "10" alone used to be October 2027
+    ("du 20 au 23 décembre à djerba", ["2026-12-20", "2026-12-23"]),
+    ("hotel in sousse from the 3rd to december 6", ["2026-12-03", "2026-12-06"]),
+])
+def test_date_range_start_takes_the_month_of_the_end(text, dates):
+    assert [d["date"] for d in extract_slots(text, today=TODAY)["dates"]] == dates

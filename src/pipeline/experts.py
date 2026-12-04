@@ -1,16 +1,20 @@
 """Stage 3 - the 5 travel experts: Flights, Hotels, Destination, Money, Local transport.
 
-An expert READS `topic` + `slots` (already checked by the Supervisor), and does 4 things:
+An expert READS its `task` = {"topic", "slots"} (sent by the Supervisor, already checked), and does 4 things:
     1. defaults      fill optional information nobody gave   (origin = Tunis, nights = 1, date = today...)
     2. pick the tool a fixed choice per subcategory            (flight_price -> search_flights)
     3. map the names slot names -> the tool's argument names  (slot "place" -> argument "city")
-    4. call the tool and WRITE `result` for the Responder:
+    4. call the tool and ADD its result to `results` for the Responder:
          {"topic", "tool", "arguments", "defaults_used", "data": <the tool's answer>}
 No LLM, no model: plain Python, about a millisecond. "Not found" is a normal result (data.found = False):
 the Responder explains it to the user.
 
 The 5 experts follow the same steps, so they share `run_expert()`; each one is still its own node in the graph
 and only accepts its own subcategories.
+
+The Supervisor starts them with LangGraph's `Send(expert, {"task": ...})`: one Send per request, so a message with
+two requests ("a flight to Paris and a hotel there") runs two experts IN PARALLEL, each with its own task.
+`results` has a reducer (state.py) that collects both.
 """
 import time
 from datetime import date, timedelta
@@ -140,14 +144,14 @@ def plan_and_call(topic, slots, today):
 
 def run_expert(name, state, runtime):
     t = time.perf_counter()
-    topic = state["topic"]
+    topic, slots = state["task"]["topic"], state["task"]["slots"]
     assert topic in TAXONOMY[CATEGORY_OF_EXPERT[name]], f"{name} expert got topic {topic}"
     try:
-        tool, args, used, data = plan_and_call(topic, state.get("slots") or {}, runtime.context.today)
+        tool, args, used, data = plan_and_call(topic, slots, runtime.context.today)
     except KeyError as missing:            # the Supervisor stopped asking after 2 questions: answer that it's missing
         tool, args, used, data = None, {}, {}, {"found": False, "reason": f"missing information: {missing.args[0]}"}
     result = {"topic": topic, "tool": tool, "arguments": args, "defaults_used": used, "data": data}
-    return {"result": result, "last_result": result, "timings": {f"{name}_expert": time.perf_counter() - t}}
+    return {"results": [result], "timings": {f"{name}_expert": time.perf_counter() - t}}
 
 
 CATEGORY_OF_EXPERT = {"flights": "flights", "hotels": "accommodation", "destination": "destination_info",

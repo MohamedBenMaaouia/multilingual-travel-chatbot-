@@ -65,19 +65,19 @@ def test_trip_cost_adds_return_flights_per_person_and_one_room_per_two_people():
 
 def test_missing_information_after_two_questions_gives_a_not_found_result():
     runtime = SimpleNamespace(context=Context(today=TODAY))
-    out = run_expert("hotels", {"topic": "hotel_search", "slots": DJERBA}, runtime)     # no date
-    assert out["result"]["data"] == {"found": False, "reason": "missing information: date"}
+    out = run_expert("hotels", {"task": {"topic": "hotel_search", "slots": DJERBA}}, runtime)     # no date
+    assert out["results"][0]["data"] == {"found": False, "reason": "missing information: date"}
 
 
-def test_the_result_is_written_for_the_responder_and_kept_in_memory():
+def test_the_result_is_added_to_results_for_the_responder():
     runtime = SimpleNamespace(context=Context(today=TODAY))
-    out = EXPERTS["destination"]({"topic": "weather", "slots": DJERBA}, runtime)
-    assert out["result"] == out["last_result"]
-    assert set(out["result"]) == {"topic", "tool", "arguments", "defaults_used", "data"}
+    out = EXPERTS["destination"]({"task": {"topic": "weather", "slots": DJERBA}}, runtime)
+    assert len(out["results"]) == 1          # a list: two experts running in parallel each add their own
+    assert set(out["results"][0]) == {"topic", "tool", "arguments", "defaults_used", "data"}
     assert "destination_expert" in out["timings"]
 
 
 def test_an_expert_refuses_a_topic_of_another_category():
     runtime = SimpleNamespace(context=Context(today=TODAY))
     with pytest.raises(AssertionError):
-        EXPERTS["money"]({"topic": "weather", "slots": DJERBA}, runtime)
+        EXPERTS["money"]({"task": {"topic": "weather", "slots": DJERBA}}, runtime)

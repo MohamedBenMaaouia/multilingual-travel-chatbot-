@@ -4,7 +4,7 @@ demand:   pytest -m slow
 
 What they check is what must ALWAYS hold, whatever Mistral writes:
     - a reply always comes back (never empty, never a crash)
-    - no invented number stays on screen (either Mistral passed the numbers check, or the data card replaced it)
+    - no invented number or wrong weekday stays on screen (Mistral passed the checks, or the data card replaced it)
     - streaming works: words arrive before the end
     - if Mistral is unreachable, the fallbacks answer instead
 Answer QUALITY is not tested here: that is the 30-query human evaluation.
@@ -23,10 +23,11 @@ pytestmark = pytest.mark.slow          # every test in this file is "slow"
 def check_safe(reply, debug):
     assert reply.strip()
     checks = debug["reply_checks"]
-    if checks["source"] == "mistral":
-        assert checks["numbers_ok"]                  # Mistral's text was kept only because every number is real
-    else:
-        assert checks["source"].startswith("fallback")
+    for c in checks.get("answers", [checks]):        # two requests = two answers, each checked
+        if c["source"] == "mistral":
+            assert c["numbers_ok"] and c["dates_ok"]  # Mistral's text was kept only because it passed the checks
+        else:
+            assert c["source"].startswith("fallback")
 
 
 def test_warm_up_loads_everything(ollama):
@@ -70,7 +71,15 @@ def test_fallbacks_when_mistral_is_unreachable():
     app = build_graph()
     ctx = Context(today=TODAY, llm_model="no-such-model:latest")
     s = app.invoke(new_turn("flights to paris on friday?"), {"configurable": {"thread_id": "down"}}, context=ctx)
-    assert s["is_travel"] is None                                  # filter failed -> counted as travel
+    assert s["understood"] is None and s["is_travel"] is None      # understanding call failed -> rules A / B / C
     assert s["route"] == "flights"
     assert s["reply_checks"]["source"].startswith("fallback")
     assert s["reply"].startswith("Here is what I found:")          # the data card
+
+
+def test_two_requests_get_two_checked_answers(ollama):
+    reply, debug = handle_query("I need a flight to paris on friday and a hotel there", thread_id="e2e two requests",
+                                today=TODAY)
+    assert debug["route"] == "flights+hotels" and len(debug["tools"]) == 2
+    check_safe(reply, debug)
+    assert "\n\n" in reply                          # one answer after the other

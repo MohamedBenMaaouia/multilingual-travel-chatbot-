@@ -37,19 +37,23 @@ def warm_up():
 def debug_info(s, total_seconds, first_word_seconds, steps=()):
     """What the UI shows under "Thinking…": what each stage understood and decided, how long it took,
     every step (node + what it wrote) and the complete state of the graph after the turn."""
-    result = s.get("result") or {}
+    results = s.get("results") or []
+    u = s.get("understood")
     return {
         "language": f"{s.get('lang')} ({s.get('lang_confidence', 0):.0%})",
         "conversation_language": s.get("conv_lang"),
-        "travel_filter": {True: "travel", False: "other", None: "unknown (filter failed)"}[s.get("is_travel")],
+        "understood": (f"{u['kind']}" + (f" · {u['subject']}" if u.get("subject") else "")
+                       + (f" + {u['subject2']}" if u.get("subject2") else "")) if u else "rules only (no Mistral reading)",
+        "travel": {True: "travel", False: "other", None: "unknown"}[s.get("is_travel")],
         "subcategory": f"{s.get('subcategory')} ({s.get('sub_confidence', 0):.0%})",
         "places": [f"{p['text']} -> {p['canonical']} ({p['kind']}, {p['role']}, {p['status']})" for p in s.get("places", [])],
         "dates": [f"{d['text']} -> {d.get('date')}" for d in s.get("dates", [])],
         "route": s.get("route"),
         "route_reason": s.get("route_reason"),
-        "memory": {"topic": s.get("topic"), "slots": s.get("slots"), "pending": s.get("pending")},
-        "tool": {"name": result.get("tool"), "arguments": result.get("arguments"),
-                 "defaults_used": result.get("defaults_used"), "data": result.get("data")} if result else None,
+        "memory": {"topic": s.get("topic"), "slots": s.get("slots"), "pending": s.get("pending"),
+                   "misunderstood": s.get("misunderstood")},
+        "tools": [{"name": r.get("tool"), "arguments": r.get("arguments"), "defaults_used": r.get("defaults_used"),
+                   "data": r.get("data")} for r in results] or None,
         "reply_checks": s.get("reply_checks") or None,
         "timings_s": {**{k: round(v, 3) for k, v in (s.get("timings") or {}).items()},
                       "first_words": round(first_word_seconds, 2) if first_word_seconds else None,
@@ -116,5 +120,5 @@ if __name__ == "__main__":
                 reply, debug = value
                 if debug["route"] == "clarifier":
                     print(reply, end="")
-                print("\nDEBUG:", json.dumps({k: v for k, v in debug.items() if k not in ("tool", "steps", "state")},
+                print("\nDEBUG:", json.dumps({k: v for k, v in debug.items() if k not in ("tools", "steps", "state")},
                                              ensure_ascii=False, indent=1))

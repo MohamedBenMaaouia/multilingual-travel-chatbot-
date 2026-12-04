@@ -86,6 +86,8 @@ def normalize_place(text):
             name, kind = ALL_PLACES[f]
             return {"canonical": name, "kind": kind, "score": 1.0, "status": "ok"}
     spelling, score = max((best_match(f, ALL_PLACES) for f in forms), key=lambda t: t[1])
+    if spelling is None:                                # nothing similar at all ("10")
+        return {"canonical": None, "kind": None, "score": 0.0, "status": "unknown"}
     name, kind = ALL_PLACES[spelling]
     if score >= ACCEPT:
         return {"canonical": name, "kind": kind, "score": round(score, 2), "status": "ok"}
@@ -396,6 +398,24 @@ def find_airlines(text):
 
 # ============================================================================ everything together
 
+DAY_ONLY_RE = re.compile(r"(?:du|from|from the|le|the)? ?(\d{1,2})(?:st|nd|rd|th|er)?")
+
+
+def resolve_range_start(dates):
+    """'du 10 au 12 decembre' / 'from the 10th to december 12': the NER finds '10' and '12 decembre' separately,
+    and '10' alone is not a date (dateparser read it as October). A bare day number takes the month of the next
+    date of the message."""
+    for i, d in enumerate(dates):
+        m = DAY_ONLY_RE.fullmatch(clean(d["text"]))
+        end = next((x for x in dates[i + 1:] if x.get("date") and x.get("precision") == "day"), None)
+        if m and end:
+            end_date = date.fromisoformat(end["date"])
+            day = int(m.group(1))
+            if 1 <= day <= end_date.day:
+                d.update(date=end_date.replace(day=day).isoformat(), precision="day",
+                         how="rule (start of a date range)")
+
+
 def extract_slots(text, today=None, entities=None):
     """All the information the chatbot needs from one message. `entities` = NER output (computed if not given)."""
     if entities is None:
@@ -420,6 +440,7 @@ def extract_slots(text, today=None, entities=None):
     for e in entities:
         if e["label"] == "DATE":
             dates.append({"text": e["text"], **(normalize_date(e["text"], today) or {"date": None})})
+    resolve_range_start(dates)
     if not dates:                                       # safety net: the NER is weaker on unusual date phrases
         for m in RELATIVE_DATE_RE.finditer(clean(text)):
             found = normalize_date(m.group(), today)

@@ -10,7 +10,8 @@ import pytest
 
 from src.pipeline import chat_agent, responder
 from src.pipeline.clarifier import QUESTIONS, clarifier_node
-from src.pipeline.responder import allowed_numbers, data_card, numbers_in_reply, prepare_data
+from src.pipeline.responder import (allowed_numbers, data_card, date_words, numbers_in_reply, prepare_data,
+                                    wrong_weekdays)
 from src.pipeline.state import Context
 from src.pipeline.supervisor import REQUIRED
 
@@ -64,14 +65,16 @@ def test_every_required_slot_has_a_question_in_both_languages():
 def test_chat_agent_streams_mistral_reply(monkeypatch, stream_events):
     mistral_says(monkeypatch, chat_agent, "Bonjour ! ", "Comment puis-je vous aider ?")
     out = chat_agent.chat_agent_node({"text": "bonjour", "conv_lang": "fr", "lang_confidence": 0.9,
-                                      "history": [{"role": "user", "text": "bonjour"}], "route_reason": ""}, RUNTIME)
+                                      "history": [{"role": "user", "text": "bonjour"}], "chat_kind": "small_talk"},
+                                     RUNTIME)
     assert out["reply"] == "Bonjour ! Comment puis-je vous aider ?"
     assert stream_events == [{"token": "Bonjour ! "}, {"token": "Comment puis-je vous aider ?"}]
 
 
 def test_chat_agent_falls_back_when_mistral_fails(monkeypatch, stream_events):
     mistral_says(monkeypatch, chat_agent, crash=True)
-    out = chat_agent.chat_agent_node({"text": "merci", "conv_lang": "fr", "history": [], "route_reason": ""}, RUNTIME)
+    out = chat_agent.chat_agent_node({"text": "merci", "conv_lang": "fr", "history": [], "chat_kind": "small_talk"},
+                                     RUNTIME)
     assert out["reply"] == chat_agent.FALLBACK["fr"]
     assert stream_events == [{"replace": chat_agent.FALLBACK["fr"]}]
 
@@ -79,14 +82,13 @@ def test_chat_agent_falls_back_when_mistral_fails(monkeypatch, stream_events):
 def test_chat_agent_never_lets_mistral_choose_the_language(monkeypatch, stream_events):
     fake = mistral_says(monkeypatch, chat_agent, "ok")             # first message, unsure detection
     chat_agent.chat_agent_node({"text": "hello", "conv_lang": "en", "lang_confidence": 0.72,
-                                "history": [{"role": "user", "text": "hello"}], "route_reason": ""}, RUNTIME)
+                                "history": [{"role": "user", "text": "hello"}], "chat_kind": "small_talk"}, RUNTIME)
     assert "Reply in English" in fake.messages[0]["content"]       # the Supervisor's choice, stated explicitly
 
 
 def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_events):
     fake = mistral_says(monkeypatch, chat_agent, "ok")
-    chat_agent.chat_agent_node({"text": "what?", "conv_lang": "en", "history": [],
-                                "route_reason": "C: unclear message (trip_cost only 40%)"}, RUNTIME)
+    chat_agent.chat_agent_node({"text": "what?", "conv_lang": "en", "history": [], "chat_kind": "unclear"}, RUNTIME)
     assert chat_agent.SITUATIONS["unclear"] in fake.messages[0]["content"]
 
 
@@ -94,9 +96,17 @@ def test_chat_agent_unclear_situation_is_told_to_mistral(monkeypatch, stream_eve
 def test_chat_agent_refuses_off_topic_with_the_template_without_mistral(monkeypatch, stream_events, text, lang):
     # Mistral used to say "I can only help with travel" and then write the recipe anyway
     mistral_says(monkeypatch, chat_agent, crash=True)                 # would fail the test if it were called
-    out = chat_agent.chat_agent_node({"text": text, "conv_lang": lang, "history": [],
-                                      "route_reason": "C: travel filter says OTHER"}, RUNTIME)
+    out = chat_agent.chat_agent_node({"text": text, "conv_lang": lang, "history": [], "chat_kind": "off_topic"},
+                                     RUNTIME)
     assert out["reply"] == chat_agent.REFUSAL[lang] and stream_events == []
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_chat_agent_help_message_after_two_misunderstood_messages(monkeypatch, stream_events, lang):
+    mistral_says(monkeypatch, chat_agent, crash=True)                 # fixed text: Mistral is not called
+    out = chat_agent.chat_agent_node({"text": "the thing", "conv_lang": lang, "history": [], "chat_kind": "help"},
+                                     RUNTIME)
+    assert out["reply"] == chat_agent.HELP[lang] and out["reply"].count("\n- ") == 5
 
 
 @pytest.mark.parametrize("text, small_talk", [
@@ -144,7 +154,7 @@ RESULT = {"topic": "flight_search", "tool": "search_flights",
           "defaults_used": {"origin": "Tunis"},
           "data": {"origin": "Tunis", "destination": "Paris", "date": "2026-11-27", "found": True,
                    "flights": [{"airline": "Transavia", "departure": "19:40", "price_tnd": 415}]}}
-STATE = {"conv_lang": "en", "result": RESULT, "history": [{"role": "user", "text": "flights to paris friday?"}]}
+STATE = {"conv_lang": "en", "results": [RESULT], "history": [{"role": "user", "text": "flights to paris friday?"}]}
 
 
 def test_responder_keeps_a_correct_answer(monkeypatch, stream_events):
@@ -158,7 +168,7 @@ def test_responder_replaces_an_answer_with_an_invented_price(monkeypatch, stream
     mistral_says(monkeypatch, responder, "Transavia flies to Paris for 399 TND.")       # 399 is not in the data
     out = responder.responder_node(STATE, RUNTIME)
     assert out["reply_checks"]["invented_numbers"] == [399.0]
-    assert out["reply"] == data_card(prepare_data(RESULT), "en")
+    assert out["reply"] == data_card(prepare_data(RESULT), "en", TODAY)
     assert stream_events[-1] == {"replace": out["reply"]}                              # the app swaps the text
 
 
@@ -175,6 +185,7 @@ def test_responder_sends_defaults_and_data_to_mistral(monkeypatch, stream_events
     request = fake.messages[-1]["content"]
     assert 'DEFAULTS: {"origin": "Tunis"}' in request and '"price_tnd": 415' in request
     assert 'REQUEST: {"subject": "flight_search", "origin": "Tunis", "destination": "Paris"' in request
+    assert 'DATES: {"2026-11-27": "Friday, November 27"}' in request              # written by code, not Mistral
 
 
 def test_responder_request_after_a_follow_up(monkeypatch, stream_events):
@@ -184,7 +195,7 @@ def test_responder_request_after_a_follow_up(monkeypatch, stream_events):
                {"role": "user", "text": "and in tozeur?"}]
     result = {"topic": "weather", "tool": "get_weather", "arguments": {"city": "Tozeur", "date": "2027-07-15"},
               "defaults_used": {}, "data": {"found": True, "city": "Tozeur", "temp_min": 26, "temp_max": 41}}
-    responder.responder_node({"conv_lang": "en", "result": result, "history": history}, RUNTIME)
+    responder.responder_node({"conv_lang": "en", "results": [result], "history": history}, RUNTIME)
     request = fake.messages[-1]["content"]
     assert request.startswith("Latest message: and in tozeur?\n") and "djerba" not in request.lower()
 
@@ -204,3 +215,46 @@ def test_data_card_not_found_in_french():
     card = data_card({"found": False, "reason": "no flight on this date"}, "fr")
     assert card == "Désolé, je n'ai rien trouvé :\nraison: no flight on this date"
 
+
+
+# ---------- Responder: dates in words, the weekday check, two answers ----------
+
+@pytest.mark.parametrize("iso, lang, month_only, words", [
+    ("2026-11-27", "en", False, "Friday, November 27"),
+    ("2026-11-27", "fr", False, "vendredi 27 novembre"),
+    ("2026-12-01", "fr", False, "mardi 1er décembre"),
+    ("2027-01-15", "en", False, "Friday, January 15, 2027"),          # another year: the year is written
+    ("2027-07-01", "fr", True, "juillet 2027"),                       # climate: a monthly average
+])
+def test_date_words(iso, lang, month_only, words):
+    assert date_words(iso, lang, TODAY, month_only) == words
+
+
+def test_wrong_weekday_is_caught():
+    dates = {"2026-11-27": "vendredi 27 novembre"}
+    assert wrong_weekdays("Il y a 2 vols le samedi 27 novembre.", dates) == ["samedi"]
+    assert wrong_weekdays("Il y a 2 vols le vendredi 27 novembre.", dates) == []
+    assert wrong_weekdays("The market is open on Sundays.", {}, {"note": "market on Sunday"}) == []   # in the data
+
+
+def test_responder_replaces_an_answer_with_a_wrong_weekday(monkeypatch, stream_events):
+    mistral_says(monkeypatch, responder, "Transavia flies to Paris on Saturday, November 27 at 19:40 for 415 TND.")
+    out = responder.responder_node(STATE, RUNTIME)
+    assert out["reply_checks"]["wrong_weekdays"] == ["saturday"] and out["reply_checks"]["numbers_ok"]
+    assert out["reply"] == data_card(prepare_data(RESULT), "en", TODAY)
+    assert "Friday, November 27" in out["reply"]                       # the data card writes dates in words too
+
+
+def test_two_results_give_two_answers_and_both_are_remembered(monkeypatch, stream_events):
+    mistral_says(monkeypatch, responder, "Answer.")
+    weather = {"topic": "weather", "tool": "get_weather", "arguments": {"city": "Paris", "date": "2026-11-27"},
+               "defaults_used": {}, "data": {"found": True, "city": "Paris", "temp_min": 4, "temp_max": 9}}
+    out = responder.responder_node({**STATE, "results": [RESULT, weather]}, RUNTIME)
+    assert out["reply"] == "Answer.\n\nAnswer." and out["last_results"] == [RESULT, weather]
+    assert out["result"] is RESULT and len(out["reply_checks"]["answers"]) == 2
+
+
+def test_the_question_for_the_second_request_comes_after_the_answer(monkeypatch, stream_events):
+    mistral_says(monkeypatch, responder, "Réponse.")
+    out = responder.responder_node({**STATE, "conv_lang": "fr", "ask_after": "date"}, RUNTIME)
+    assert out["reply"] == "Réponse.\n\nPour quelle date ?"

@@ -1,10 +1,12 @@
-"""UNIT TESTS - the Supervisor's rules (src/pipeline/supervisor.py).
+"""UNIT TESTS - the Supervisor (src/pipeline/supervisor.py).
 
 Each test writes a message card BY HAND (what the Understanding agent would have produced) + the memory, calls
 supervisor_node() directly, and checks the route and what it writes in memory. No model, no LLM, no graph:
 so a failure here is always a rule problem, never a model mistake.
 
+Part 1: cards WITHOUT Mistral's reading (`understood` missing) -> the rules alone (the fallback when the call fails):
     rule A   answer to our question      rule B   follow-up / correction      rule C   new question or chat
+Part 2 (test_supervisor_checks.py): cards WITH Mistral's reading, and the checks the Supervisor makes on it.
 """
 from src.pipeline.supervisor import supervisor_node
 
@@ -34,7 +36,7 @@ def test_new_question_with_everything_goes_to_the_expert():
                                sub="weather", conf=0.99))
     assert out["route"] == "destination" and out["topic"] == "weather"
     assert out["slots"] == {"place": "Djerba", "place_kind": "city", "date": "2026-11-26"}
-    assert out["route_reason"].startswith("C: new question")
+    assert "rule C: new question" in out["route_reason"]
 
 
 def test_missing_required_information_asks_a_question():
@@ -87,7 +89,7 @@ def test_rule_A_answer_fills_the_waiting_slot_even_if_the_filter_says_other():
                                is_travel=False, topic="hotel_search",
                                slots={"place": "Djerba", "place_kind": "city"},
                                pending={"slot": "date", "times_asked": 1}))
-    assert out["route"] == "hotels" and out["route_reason"].startswith("A:")
+    assert out["route"] == "hotels" and "rule A" in out["route_reason"]
     assert out["slots"]["date"] == "2026-11-26" and out["pending"] is None
     assert out["topic"] == "hotel_search"                         # "tomorrow" alone did NOT become a weather question
 
@@ -105,7 +107,7 @@ def test_rule_B_correction_overwrites_the_date():
     out = supervisor_node(card("no, the day after tomorrow", dates=[date_("the day after tomorrow", "2026-11-27")],
                                sub="flight_search", conf=0.5, is_travel=False, topic="flight_search",
                                slots={"origin": "Tunis", "destination": "Paris", "date": "2026-11-26"}))
-    assert out["route"] == "flights" and out["route_reason"].startswith("B:")
+    assert out["route"] == "flights" and "rule B" in out["route_reason"]
     assert out["slots"] == {"origin": "Tunis", "destination": "Paris", "date": "2026-11-27"}
 
 
@@ -122,7 +124,7 @@ def test_filler_words_do_not_make_a_new_subject():
         d = "après-demain" if "après" in text else "after tomorrow"
         out = supervisor_node(card(text, dates=[date_(d, "2026-11-27")], sub="weather", conf=0.77, is_travel=False,
                                    topic="flight_search", slots={"destination": "Paris", "date": "2026-11-26"}))
-        assert out["route"] == "flights" and out["route_reason"].startswith("B:"), text
+        assert out["route"] == "flights" and "rule B" in out["route_reason"], text
         assert out["slots"]["date"] == "2026-11-27"
 
 
@@ -137,7 +139,7 @@ def test_a_clear_new_subject_wins_over_the_follow_up():
     out = supervisor_node(card(t, places=[place("france", t, "France", kind="country", role="destination")],
                                sub="visa_documents", conf=0.97, lang="fr", topic="flight_search",
                                slots={"origin": "Tunis", "destination": "Paris"}))
-    assert out["topic"] == "visa_documents" and out["route_reason"].startswith("C:")
+    assert out["topic"] == "visa_documents" and "rule C" in out["route_reason"]
 
 
 def test_thanks_after_an_answer_goes_to_chat():

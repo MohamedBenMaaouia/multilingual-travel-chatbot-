@@ -1,7 +1,10 @@
 # Agentic architecture of the travel chatbot (LangGraph)
 
-> Status: **built and tested** (v2.1, English + French). Every statement below matches the code in `src/pipeline/`;
-> the graph in section 2 was drawn from the code itself.
+> Status: **previous version (v2.1)**, replaced on 2026-12-04 by v3, described in
+> [`workflow_explained.md`](workflow_explained.md). Kept as the design history for the report: v3 replaced the travel
+> filter call by the Conversation Understanding call (Mistral reads the conversation, the Supervisor checks it; the
+> rules A / B / C below became its fallback) and added the Refiner and two requests in one message. Measured
+> difference: `src/pipeline/evaluate_conversations.py`.
 > LangGraph concepts used here are explained in [`langgraph_guide.md`](langgraph_guide.md).
 > Diagrams are in Mermaid: they render on GitHub, or in VS Code with the "Markdown Preview Mermaid Support" extension.
 

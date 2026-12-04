@@ -121,16 +121,20 @@ def describe(node, w):
         top2 = w.get("top2") or []
         second = f" · then {top2[1][0]} ({top2[1][1]:.0%})" if len(top2) > 1 else ""
         return f"{w.get('subcategory')} ({w.get('sub_confidence', 0):.0%}){second}"
-    if name == "travel_filter":
-        return {True: "travel", False: "not travel (OTHER)", None: "unknown (filter failed)"}[w.get("is_travel")]
+    if name == "interpreter":
+        u = w.get("understood")
+        if not u:
+            return {True: "travel", False: "not travel (OTHER)", None: "no reading (Mistral failed): rules only"}[w.get("is_travel")]
+        subjects = " + ".join(s for s in (u.get("subject"), u.get("subject2")) if s)
+        return f"Mistral reads: **{u['kind']}**" + (f" · {subjects}" if subjects else "")
     if name == "supervisor":
         return f"route → **{w.get('route')}** · {w.get('route_reason')}"
     if name == "clarifier":
         return f"asks: “{w.get('reply')}”"
     if name == "chat":
-        return "Mistral wrote a short reply"
-    if name in EXPERTS:
-        r = w.get("result") or {}
+        return "Mistral wrote a short reply" if w.get("timings", {}).get("chat_agent", 0) > 0.5 else "fixed reply"
+    if name in EXPERTS or name == "refine":
+        r = (w.get("results") or [{}])[0]
         args = ", ".join(f"{k}={v}" for k, v in (r.get("arguments") or {}).items())
         return f"`{r.get('tool')}({args})` → found: {(r.get('data') or {}).get('found')}"
     if name == "responder":
@@ -197,16 +201,16 @@ def show_details(d):
     with t_memory:
         st.code(memory_lines(d), language=None, wrap_lines=True)
         st.markdown("**Memory kept between messages**")
-        st.json({k: state.get(k) for k in ("conv_lang", "topic", "slots", "pending")})
-        st.markdown("**Previous result** (for follow-ups)")
-        st.json(state.get("last_result"), expanded=False)
+        st.json({k: state.get(k) for k in ("conv_lang", "topic", "slots", "pending", "misunderstood")})
+        st.markdown("**Last results** (for \"anything cheaper?\")")
+        st.json(state.get("last_results"), expanded=False)
         st.markdown("**Conversation history**")
         st.json(state.get("history", []), expanded=False)
     with t_tool:
-        if d.get("tool"):
-            st.markdown(f"**Tool:** `{d['tool']['name']}`")
-            st.json({k: v for k, v in d["tool"].items() if k != "name"}, expanded=2)
-        else:
+        for tool in d.get("tools") or []:
+            st.markdown(f"**Tool:** `{tool['name']}`")
+            st.json({k: v for k, v in tool.items() if k != "name"}, expanded=2)
+        if not d.get("tools"):
             st.markdown("No tool for this message (clarifier or chat).")
         if d.get("reply_checks"):
             st.markdown("**Reply checks**")

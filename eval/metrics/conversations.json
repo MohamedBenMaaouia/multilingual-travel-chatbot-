@@ -1,0 +1,155 @@
+{
+  "what": "Module 5: the whole bot on multi-turn conversations. A turn is right when the bot DID what was expected (answered the right subject(s) with the right tool arguments, asked for the right information, refused, chatted, said unclear / showed help). Mistral's answer writing is switched off (the fallbacks answer): the sets measure understanding and actions, not wording. Script: src/pipeline/evaluate_conversations.py.",
+  "sets": {
+    "development": "data/challenge/conversations.jsonl (42 conversations, 80 messages; also used to improve the prompt and the checks, so its score is optimistic)",
+    "holdout": "data/challenge/conversations_holdout.jsonl (20 conversations, 33 messages; written before any tuning, run once at the end)"
+  },
+  "previous_bot_v2_1": {
+    "development": {
+      "run": "2026-12-04_112639",
+      "git_commit": "64fa423 (+ uncommitted changes)",
+      "understanding": "rules",
+      "all": {
+        "turns": 80,
+        "turn_accuracy": 0.6625,
+        "conversations": 42,
+        "conversation_accuracy": 0.42857142857142855
+      },
+      "en": {
+        "turns": 43,
+        "turn_accuracy": 0.6744186046511628,
+        "conversations": 24,
+        "conversation_accuracy": 0.4583333333333333
+      },
+      "fr": {
+        "turns": 37,
+        "turn_accuracy": 0.6486486486486487,
+        "conversations": 18,
+        "conversation_accuracy": 0.3888888888888889
+      },
+      "speed": {
+        "mean_s": 4.144125,
+        "median_s": 4.145,
+        "p95_s": 5.05
+      }
+    }
+  },
+  "bot_v3": {
+    "development": {
+      "run": "2026-12-04_120443",
+      "git_commit": "64fa423 (+ uncommitted changes)",
+      "understanding": "llm",
+      "all": {
+        "turns": 80,
+        "turn_accuracy": 0.975,
+        "conversations": 42,
+        "conversation_accuracy": 0.9523809523809523
+      },
+      "en": {
+        "turns": 43,
+        "turn_accuracy": 0.9534883720930233,
+        "conversations": 24,
+        "conversation_accuracy": 0.9166666666666666
+      },
+      "fr": {
+        "turns": 37,
+        "turn_accuracy": 1.0,
+        "conversations": 18,
+        "conversation_accuracy": 1.0
+      },
+      "speed": {
+        "mean_s": 13.88775,
+        "median_s": 13.67,
+        "p95_s": 19.17
+      }
+    },
+    "holdout": {
+      "run": "2026-12-04_122413",
+      "git_commit": "64fa423 (+ uncommitted changes)",
+      "understanding": "llm",
+      "all": {
+        "turns": 33,
+        "turn_accuracy": 1.0,
+        "conversations": 20,
+        "conversation_accuracy": 1.0
+      },
+      "en": {
+        "turns": 17,
+        "turn_accuracy": 1.0,
+        "conversations": 11,
+        "conversation_accuracy": 1.0
+      },
+      "fr": {
+        "turns": 16,
+        "turn_accuracy": 1.0,
+        "conversations": 9,
+        "conversation_accuracy": 1.0
+      },
+      "speed": {
+        "mean_s": 7.760303030303031,
+        "median_s": 7.25,
+        "p95_s": 10.53
+      }
+    }
+  },
+  "bot_v3_rules_only": {
+    "note": "the v3 code with Mistral's reading switched off (= the bot's fallback when the call fails): travel filter v3 + rules A / B / C",
+    "development": {
+      "run": "2026-12-04_131703",
+      "git_commit": "64fa423 (+ uncommitted changes)",
+      "understanding": "rules",
+      "all": {
+        "turns": 80,
+        "turn_accuracy": 0.675,
+        "conversations": 42,
+        "conversation_accuracy": 0.42857142857142855
+      },
+      "en": {
+        "turns": 43,
+        "turn_accuracy": 0.6744186046511628,
+        "conversations": 24,
+        "conversation_accuracy": 0.4583333333333333
+      },
+      "fr": {
+        "turns": 37,
+        "turn_accuracy": 0.6756756756756757,
+        "conversations": 18,
+        "conversation_accuracy": 0.3888888888888889
+      },
+      "speed": {
+        "mean_s": 2.58225,
+        "median_s": 2.5149999999999997,
+        "p95_s": 3.32
+      }
+    },
+    "holdout": {
+      "run": "2026-12-04_132048",
+      "git_commit": "64fa423 (+ uncommitted changes)",
+      "understanding": "rules",
+      "all": {
+        "turns": 33,
+        "turn_accuracy": 0.5454545454545454,
+        "conversations": 20,
+        "conversation_accuracy": 0.45
+      },
+      "en": {
+        "turns": 17,
+        "turn_accuracy": 0.7058823529411765,
+        "conversations": 11,
+        "conversation_accuracy": 0.7272727272727273
+      },
+      "fr": {
+        "turns": 16,
+        "turn_accuracy": 0.375,
+        "conversations": 9,
+        "conversation_accuracy": 0.1111111111111111
+      },
+      "speed": {
+        "mean_s": 2.643030303030303,
+        "median_s": 2.61,
+        "p95_s": 3.6
+      }
+    }
+  },
+  "speed_note": "speeds measured while another program used most of the 4 GB GPU (Mistral ran 94% on CPU, about 2.5x slower than normal); answer writing excluded"
+}

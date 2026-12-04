@@ -2,15 +2,21 @@
 
 A small graph (subgraph) of 4 nodes, each a thin wrapper around a function built and measured earlier:
 
-             +--> language       (lid.176, Module 1) --------------------------------+
-    START ---+--> entities       (XLM-R NER + rules, Module 4) --> classifier (MLP) -+--> END
-             +--> travel_filter  (Mistral, Module 2, prompt v3) ---------------------+
+             +--> language  (lid.176, Module 1) ---------------------------------------------+
+    START ---+                                     +--> classifier  (MLP, Module 3) ---------+--> END
+             +--> entities  (XLM-R NER + rules) ---+
+                            (Module 4)             +--> interpreter (Mistral: Conversation ---+
+                                                                     Understanding call)
 
 LangGraph runs the graph in rounds ("supersteps"): all the nodes that are ready run at the same time,
 and the next round starts when all of them are done.
-    round 1: language + entities + travel_filter together  (~1.4 s = the slowest, Mistral)
-    round 2: classifier                                     (~5 ms; it needs the places/dates to mask them)
+    round 1: language + entities together     (~0.1-0.3 s)
+    round 2: classifier + interpreter together (~2-4 s = Mistral; the classifier takes ~5 ms)
+The interpreter waits for the entities because it shows Mistral what NER + rules found (the evidence).
 Each node writes ONLY its own keys of the state (see src/pipeline/state.py).
+
+In "rules" mode (Context.understanding, the previous design kept as a baseline) the interpreter node calls the
+travel filter (Module 2, prompt v3) instead.
 """
 import time
 from typing import Annotated, Optional, TypedDict
@@ -22,6 +28,7 @@ from src.classifier.classify import classify
 from src.lang_detect.detect import detect_language
 from src.ner.extract import extract_entities
 from src.ner.rules import extract_slots
+from src.pipeline.interpreter import interpret
 from src.pipeline.state import ChatState, Context, merge_timings
 from src.travel_filter.llm_filter import classify_travel
 
@@ -43,6 +50,7 @@ class MessageCard(TypedDict, total=False):
     sub_confidence: float
     top2: list
     is_travel: Optional[bool]
+    understood: Optional[dict]
     timings: Annotated[dict, merge_timings]
 
 
@@ -82,13 +90,19 @@ def classifier_node(state: ChatState):
             "timings": {"classifier": time.perf_counter() - t}}
 
 
-def travel_filter_node(state: ChatState, runtime: Runtime[Context]):
+def interpreter_node(state: ChatState, runtime: Runtime[Context]):
     t = time.perf_counter()
+    understood, is_travel = None, None                     # None = unknown -> the Supervisor uses its rules
     try:
-        is_travel = classify_travel(state["text"], model=runtime.context.llm_model, version=3)["is_travel"]
+        if runtime.context.understanding == "rules":      # baseline: the travel filter alone
+            is_travel = classify_travel(state["text"], model=runtime.context.llm_model, version=3)["is_travel"]
+        else:
+            understood = interpret(state, runtime.context.llm_model)
+            if understood:
+                is_travel = understood["kind"] not in ("small_talk", "off_topic")
     except Exception:                                      # Ollama down / timeout: don't crash the bot
-        is_travel = None                                   # None = unknown -> the Supervisor treats it as travel
-    return {"is_travel": is_travel, "timings": {"travel_filter": time.perf_counter() - t}}
+        pass
+    return {"understood": understood, "is_travel": is_travel, "timings": {"interpreter": time.perf_counter() - t}}
 
 
 def build_understanding():
@@ -96,13 +110,13 @@ def build_understanding():
     g.add_node("language", language_node)
     g.add_node("entities", entities_node)
     g.add_node("classifier", classifier_node)
-    g.add_node("travel_filter", travel_filter_node)
+    g.add_node("interpreter", interpreter_node)
 
-    g.add_edge(START, "language")                          # 3 edges from START = 3 branches in parallel
+    g.add_edge(START, "language")                          # 2 edges from START = 2 branches in parallel
     g.add_edge(START, "entities")
-    g.add_edge(START, "travel_filter")
-    g.add_edge("entities", "classifier")                   # the classifier waits for the places and dates
-    g.add_edge(["language", "classifier", "travel_filter"], END)   # done when all branches are done
+    g.add_edge("entities", "classifier")                   # both wait for the places and dates
+    g.add_edge("entities", "interpreter")
+    g.add_edge(["language", "classifier", "interpreter"], END)   # done when all branches are done
     return g.compile()
 
 
@@ -119,7 +133,7 @@ if __name__ == "__main__":
         s = understanding.invoke(new_turn(msg), context=ctx)
         print(f"\n{msg}   ({time.perf_counter() - t:.2f} s in total)")
         print(f"  language:    {s['lang']} ({s['lang_confidence']:.0%})")
-        print(f"  travel:      {s['is_travel']}")
+        print(f"  understood:  {s['understood']}")
         print(f"  subcategory: {s['subcategory']} ({s['sub_confidence']:.0%})   2nd: {s['top2'][1][0]}")
         print(f"  places:      {[(p['canonical'], p['kind'], p['role']) for p in s['places']]}")
         print(f"  dates:       {[d['date'] for d in s['dates']]}")

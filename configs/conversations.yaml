@@ -1,0 +1,10 @@
+# Module 5 - evaluation of the whole bot on multi-turn conversations (what it DOES on each turn).
+#   python -m src.pipeline.evaluate_conversations                     the bot as it is (understanding below)
+#   python -m src.pipeline.evaluate_conversations --understanding rules   the previous design (baseline)
+# Ollama must be running. Mistral's answer WRITING is replaced by an instant fake: this set checks that the bot
+# understands and acts correctly (subject, places, dates, questions, refusals), not the wording of the answers.
+
+model: mistral:7b-instruct
+today: 2026-11-25             # Wednesday: tomorrow = 26, the day after tomorrow = Friday 27 (same as the tests)
+understanding: llm            # llm = Conversation Understanding call + Validator (the bot); rules = previous design
+conversations: data/challenge/conversations.jsonl    # 42 hand-written conversations, en + fr

@@ -1,6 +1,6 @@
 {
   "model": "mistral:7b-instruct",
-  "prompt_in_use": 3,
+  "prompt_in_use": 4,
   "note": "Nothing trained: the prompt is evaluated like a model. Few-shot examples come from train; val + challenge only, the test set is untouched.",
   "v3": {
     "run": "2026-12-04_080846",
@@ -388,5 +388,271 @@
       }
     }
   },
-  "decision": "v3 kept unchanged (user, 2026-12-04): no currency rule (only 2 currency questions refused, neither with an amount); no further prompt tuning on val mistakes (would make val optimistic)."
+  "decision": "v3 kept unchanged (user, 2026-12-04): no currency rule (only 2 currency questions refused, neither with an amount); no further prompt tuning on val mistakes (would make val optimistic).",
+  "v4": {
+    "run": "2026-12-04_122851",
+    "git_commit": "64fa423 (+ uncommitted changes)",
+    "what": "the Conversation Understanding call (src/pipeline/interpreter.py) on each message ALONE (empty memory) + what NER + rules found in it; small_talk / off_topic = OTHER, every other kind = TRAVEL. 11 hand-written few-shot examples (none from train / val / test / the challenge sets).",
+    "prompt": "You are the understanding step of a travel agency chatbot. Messages are in English or French.\nRead the memory of the conversation and the user's new message, and say what the user is doing.\n\nTravel subjects the bot can answer:\n- flight_search: flights, schedules, which airlines fly a route\n- flight_price: the price of a flight ticket\n- baggage: luggage allowance and rules of an airline\n- hotel_search: find a hotel or a place to sleep\n- hotel_price: the price of a hotel\n- hotel_facilities: hotel services (pool, wifi, parking, breakfast, spa...)\n- car_rental: renting a car, driving\n- transfer_taxi: taxi or transfer to or from the airport\n- public_transport: buses, trains, metro, louages in a city\n- weather: weather, temperature, climate\n- activities: things to do, places to visit, food to try\n- visa_documents: visa, passport, documents to enter a country\n- exchange_rate: currency exchange, converting an amount\n- trip_cost: total cost or budget of a trip\n- payment_methods: how to pay at a destination (cards, cash, mobile payment)\n\nKinds of message:\n- new_request: a travel question on a subject (give the subject)\n- answer: the user answers the question the bot is waiting for\n- follow_up: the same subject again with another place, date, amount, number of people or nights (\"and in Sousse?\")\n- correction: the user corrects something they said (\"no, the day after\", \"I meant Sfax\")\n- refine: the user wants another choice among the results the bot just gave (\"anything cheaper?\", \"one with a pool\")\n- two_requests: two different travel subjects in one message (give subject and subject2)\n- small_talk: greeting, thanks, goodbye, \"ok\", \"how are you?\", \"what can you do?\"\n- off_topic: not about travel (cooking, health, sport, school, general knowledge...), even if it names a city.\n  Paying at a destination (cards, cash, phone), getting around, eating out and prices there ARE travel.\n- unclear: you cannot tell what the user wants\nFor answer, follow_up, correction and refine, the subject is the one in memory unless the message asks for another.\nFor small_talk, off_topic and unclear, the subject is \"none\".",
+    "few_shot": [
+      [
+        "Memory: nothing yet\nFound in the message: places: Paris (destination) · dates: 2026-11-27\nNew message: flights to paris on friday",
+        {
+          "kind": "new_request",
+          "subject": "flight_search"
+        }
+      ],
+      [
+        "Memory: subject weather · known: place=Djerba, date=2027-07-01 · waiting for: nothing · last results: weather in Djerba\nBot's last message: In Djerba in July it is hot and sunny...\nFound in the message: places: Tozeur\nNew message: et à tozeur ?",
+        {
+          "kind": "follow_up",
+          "subject": "weather"
+        }
+      ],
+      [
+        "Memory: subject hotel_search · known: place=Sousse · waiting for: date · last results: none\nBot's last message: For which date?\nFound in the message: dates: 2026-11-27\nNew message: vendredi",
+        {
+          "kind": "answer",
+          "subject": "hotel_search"
+        }
+      ],
+      [
+        "Memory: subject flight_search · known: origin=Tunis, destination=Paris, date=2026-11-26 · waiting for: nothing · last results: 3 flights Tunis -> Paris\nBot's last message: There are 3 flights to Paris tomorrow...\nFound in the message: dates: 2026-11-27\nNew message: no, the day after tomorrow",
+        {
+          "kind": "correction",
+          "subject": "flight_search"
+        }
+      ],
+      [
+        "Memory: subject hotel_search · known: place=Hammamet, date=2026-12-05 · waiting for: nothing · last results: 5 hotels in Hammamet\nBot's last message: Here are the cheapest hotels in Hammamet...\nFound in the message: nothing\nNew message: il y en a un avec un spa ?",
+        {
+          "kind": "refine",
+          "subject": "hotel_search"
+        }
+      ],
+      [
+        "Memory: subject weather · known: place=Tozeur, date=2026-11-26 · waiting for: nothing · last results: weather in Tozeur\nBot's last message: In Tozeur in November...\nFound in the message: nothing\nNew message: what can I visit there?",
+        {
+          "kind": "new_request",
+          "subject": "activities"
+        }
+      ],
+      [
+        "Memory: nothing yet\nFound in the message: places: Morocco\nNew message: est-ce qu'on peut payer avec sa carte bancaire au Maroc ?",
+        {
+          "kind": "new_request",
+          "subject": "payment_methods"
+        }
+      ],
+      [
+        "Memory: nothing yet\nFound in the message: places: Rome (destination) · dates: 2026-12-05\nNew message: un vol pour Rome le 5 décembre et un hôtel sur place",
+        {
+          "kind": "two_requests",
+          "subject": "flight_search",
+          "subject2": "hotel_search"
+        }
+      ],
+      [
+        "Memory: subject weather · known: place=Sfax · waiting for: nothing · last results: weather in Sfax\nBot's last message: In Sfax tomorrow...\nFound in the message: places: Sfax\nNew message: give me a recipe from sfax",
+        {
+          "kind": "off_topic",
+          "subject": "none"
+        }
+      ],
+      [
+        "Memory: subject exchange_rate · known: from_currency=EUR, amount=100 · waiting for: nothing · last results: exchange EUR -> TND\nBot's last message: 100 euros are worth 340 dinars.\nFound in the message: nothing\nNew message: merci, au revoir",
+        {
+          "kind": "small_talk",
+          "subject": "none"
+        }
+      ],
+      [
+        "Memory: nothing yet\nFound in the message: nothing\nNew message: the thing",
+        {
+          "kind": "unclear",
+          "subject": "none"
+        }
+      ]
+    ],
+    "val": {
+      "all": {
+        "messages": 456,
+        "travel": 387,
+        "non_travel": 69,
+        "accuracy": 0.9780701754385965,
+        "precision_non_travel": 0.8933333333333333,
+        "recall_non_travel": 0.9710144927536232,
+        "f1_non_travel": 0.9305555555555556,
+        "false_rejection_rate": 0.020671834625323,
+        "false_rejections": 8,
+        "non_travel_let_through": 2,
+        "non_travel_caught": 67,
+        "unclear_answers": 0
+      },
+      "en": {
+        "messages": 225,
+        "travel": 191,
+        "non_travel": 34,
+        "accuracy": 0.9733333333333334,
+        "precision_non_travel": 0.868421052631579,
+        "recall_non_travel": 0.9705882352941176,
+        "f1_non_travel": 0.9166666666666667,
+        "false_rejection_rate": 0.02617801047120419,
+        "false_rejections": 5,
+        "non_travel_let_through": 1,
+        "non_travel_caught": 33,
+        "unclear_answers": 0
+      },
+      "fr": {
+        "messages": 231,
+        "travel": 196,
+        "non_travel": 35,
+        "accuracy": 0.9826839826839827,
+        "precision_non_travel": 0.918918918918919,
+        "recall_non_travel": 0.9714285714285714,
+        "f1_non_travel": 0.9444444444444445,
+        "false_rejection_rate": 0.015306122448979591,
+        "false_rejections": 3,
+        "non_travel_let_through": 1,
+        "non_travel_caught": 34,
+        "unclear_answers": 0
+      },
+      "speed": {
+        "mean_s": 5.788157894736842,
+        "median_s": 5.51,
+        "p95_s": 8.94
+      }
+    },
+    "challenge": {
+      "all": {
+        "messages": 40,
+        "travel": 20,
+        "non_travel": 20,
+        "accuracy": 1.0,
+        "precision_non_travel": 1.0,
+        "recall_non_travel": 1.0,
+        "f1_non_travel": 1.0,
+        "false_rejection_rate": 0.0,
+        "false_rejections": 0,
+        "non_travel_let_through": 0,
+        "non_travel_caught": 20,
+        "unclear_answers": 0
+      },
+      "en": {
+        "messages": 20,
+        "travel": 10,
+        "non_travel": 10,
+        "accuracy": 1.0,
+        "precision_non_travel": 1.0,
+        "recall_non_travel": 1.0,
+        "f1_non_travel": 1.0,
+        "false_rejection_rate": 0.0,
+        "false_rejections": 0,
+        "non_travel_let_through": 0,
+        "non_travel_caught": 10,
+        "unclear_answers": 0
+      },
+      "fr": {
+        "messages": 20,
+        "travel": 10,
+        "non_travel": 10,
+        "accuracy": 1.0,
+        "precision_non_travel": 1.0,
+        "recall_non_travel": 1.0,
+        "f1_non_travel": 1.0,
+        "false_rejection_rate": 0.0,
+        "false_rejections": 0,
+        "non_travel_let_through": 0,
+        "non_travel_caught": 10,
+        "unclear_answers": 0
+      },
+      "speed": {
+        "mean_s": 4.827,
+        "median_s": 4.720000000000001,
+        "p95_s": 6.67
+      }
+    },
+    "mistakes": [
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "Is there room service at the hotel?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "which payment methods do you accept?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "fr",
+        "text": "Les prévisions météo pour Nabeul samedi",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"weather\"}"
+      },
+      {
+        "set": "val",
+        "lang": "fr",
+        "text": "Il fait beau à Bruxelles aujourd'hui",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "Suggest activities to do with children on a rainy afternoon.",
+        "truth": "other",
+        "model": "{\"kind\": \"new_request\", \"subject\": \"activities\"}"
+      },
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "Can I pay for my reservation using someone else's bank card?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "What happens if my online payment is declined?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "en",
+        "text": "Can I pay the remaining balance at the agency next Monday?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "fr",
+        "text": "Est-ce que le restaurant propose des menus végétariens ?",
+        "truth": "travel",
+        "model": "{\"kind\": \"off_topic\", \"subject\": \"none\"}"
+      },
+      {
+        "set": "val",
+        "lang": "fr",
+        "text": "Comment comparer les garanties de deux appareils électroménagers ?",
+        "truth": "other",
+        "model": "{\"kind\": \"new_request\", \"subject\": \"none\"}"
+      }
+    ]
+  },
+  "note_v4": "Since 2026-12-04 the bot uses v4 (the understanding call replaced the filter call). In the bot, the Supervisor also overrules an off-topic reading when the classifier is >= 95% sure (not measured here: this file measures the call alone).",
+  "v4_in_the_bot_estimate": {
+    "what": "val predictions of v4 + the Supervisor's guard (off_topic / unclear but classifier >= 0.95 = travel), re-applied offline (has_real_word not applied)",
+    "travel_refused": 1,
+    "non_travel_let_through": 4,
+    "accuracy": 0.989,
+    "still_refused": [
+      "Est-ce que le restaurant propose des menus végétariens ?"
+    ]
+  }
 }

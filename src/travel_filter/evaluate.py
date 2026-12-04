@@ -1,6 +1,7 @@
 """Module 2 - evaluate the travel filter (Mistral + a prompt) on OUR messages. Nothing is trained.
 
-    python -m src.travel_filter.evaluate              the version in configs/travel_filter.yaml (3 = the bot's)
+    python -m src.travel_filter.evaluate              the version in configs/travel_filter.yaml (4 = the bot's)
+    python -m src.travel_filter.evaluate --version 3  the previous filter prompt
     python -m src.travel_filter.evaluate --version 1  the zero-shot baseline
 
 The filter is treated like a model: every message of a set is sent to Mistral and its answer is compared with

@@ -1,14 +1,18 @@
 """Stage 3 - the Chat agent: everything that is not a travel request.
 
-Greetings, thanks, off-topic questions, and messages the Supervisor found unclear.
+Greetings, thanks, off-topic questions, and messages the Supervisor found unclear. The Supervisor says which one
+in `chat_kind`:
 
-    greeting / thanks / goodbye   Mistral writes a short friendly reply (streamed)
-    unclear message               Mistral asks what they need for their trip (streamed)
-    off-topic request             a FIXED polite refusal, no LLM. Mistral 7B sometimes wrote "I can only help with
-                                  travel" and then answered anyway (a whole couscous recipe), so the refusal must
-                                  not come from it. Instant, and it can never leak an answer.
+    small_talk   greeting / thanks / goodbye: Mistral writes a short friendly reply (streamed)
+    unclear      Mistral asks what they need for their trip (streamed)
+    help         the 2nd message in a row not understood: a FIXED message with examples of what the bot can do,
+                 so the user is not stuck in a loop of "I didn't understand"
+    off_topic    a FIXED polite refusal, no LLM. Mistral 7B sometimes wrote "I can only help with travel" and then
+                 answered anyway (a whole couscous recipe), so the refusal must not come from it. Instant, and it
+                 can never leak an answer.
 
-"Off-topic" = the travel filter said OTHER and the message is not small talk (see is_small_talk()).
+is_small_talk() tells small talk from off-topic in "rules" mode (the previous design, where the travel filter only
+says OTHER).
 Mistral's reply is STREAMED (sent piece by piece to the app while it writes): the first words appear after ~1-3 s.
 Its fallback is for FAILURES only (Ollama down, an error, or a call stuck for 60 s), never for slowness.
 """
@@ -46,7 +50,7 @@ FEW_SHOT = [
 
 SITUATIONS = {
     "unclear": "it is unclear (we could not tell what the user wants).",
-    "other": "it is a greeting, thanks, small talk or an off-topic question.",
+    "small_talk": "it is a greeting, thanks or small talk.",
 }
 
 FALLBACK = {
@@ -63,6 +67,21 @@ SMALL_TALK_WORDS = {"hello", "hi", "hey", "morning", "evening", "thanks", "thank
 SMALL_TALK_PHRASES = ("how are you", "are you there", "who are you", "see you", "what can you do", "help me",
                       "ça va", "comment allez", "qui es-tu", "qui êtes-vous", "tu es là", "m'aider", "à plus")
 SMALL_TALK_MAX_WORDS = 6
+
+HELP = {
+    "en": "I'm not sure I understand. Here are examples of what I can do:\n"
+          "- \"flights from Tunis to Paris on Friday\"\n"
+          "- \"a hotel in Djerba from December 5 for 3 nights\"\n"
+          "- \"the weather in Tozeur in January\"\n"
+          "- \"do I need a visa for Italy?\"\n"
+          "- \"how much is 200 euros in dinars?\"",
+    "fr": "Je ne suis pas sûr de comprendre. Voici des exemples de ce que je peux faire :\n"
+          "- « vols de Tunis à Paris vendredi »\n"
+          "- « un hôtel à Djerba à partir du 5 décembre pour 3 nuits »\n"
+          "- « la météo à Tozeur en janvier »\n"
+          "- « faut-il un visa pour l'Italie ? »\n"
+          "- « combien valent 200 euros en dinars ? »",
+}
 
 REFUSAL = {
     "en": "Sorry, I can only help with travel: flights, hotels, local transport, weather, things to do, visas, "
@@ -83,12 +102,12 @@ def is_small_talk(text):
 def chat_agent_node(state: ChatState, runtime: Runtime[Context]):
     t = time.perf_counter()
     lang = state.get("conv_lang") or "en"
-    unclear = "unclear" in state.get("route_reason", "")
-    if not unclear and not is_small_talk(state["text"]):            # off-topic request: fixed refusal, no LLM
-        reply = REFUSAL[lang]
+    kind = state.get("chat_kind") or "small_talk"
+    if kind in ("off_topic", "help"):                     # fixed texts, no LLM
+        reply = (REFUSAL if kind == "off_topic" else HELP)[lang]
         return {"reply": reply, "history": [{"role": "bot", "text": reply}],
                 "timings": {"chat_agent": time.perf_counter() - t}}
-    situation = SITUATIONS["unclear" if unclear else "other"]
+    situation = SITUATIONS[kind]
     # The language is always decided by the Supervisor (conv_lang), never guessed by Mistral.
     language = LANGUAGE_NAMES[lang]
     messages = [{"role": "system", "content": CHAT_PROMPT.format(situation=situation, language=language)}]

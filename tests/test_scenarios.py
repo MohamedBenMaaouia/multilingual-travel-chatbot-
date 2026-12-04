@@ -1,11 +1,13 @@
 """SCENARIO TESTS (integration) - whole conversations through the REAL graph.
 
-Everything is real (lid.176, NER + rules, classifier, travel filter with Mistral, Supervisor, experts, memory)
-EXCEPT the answer writing (Chat agent + Responder), replaced by an instant fake (fixture `fake_llm` in conftest.py):
-these tests check that the bot UNDERSTANDS and ROUTES correctly turn after turn (route, topic, slots, pending,
-history), not the wording of the answers. That keeps them stable and takes ~1.5 s per message (the travel filter).
+Everything is real (lid.176, NER + rules, classifier, Mistral's Conversation Understanding call, Supervisor,
+experts, Refiner, memory) EXCEPT the answer writing (Chat agent + Responder), replaced by an instant fake (fixture
+`fake_llm` in conftest.py): these tests check that the bot UNDERSTANDS and ROUTES correctly turn after turn (route,
+topic, slots, pending, history), not the wording of the answers. That keeps them stable (temperature 0) and takes
+~2-3 s per message (the understanding call).
 
-They need Ollama (the travel filter): without it they are skipped.
+They need Ollama (the understanding call): without it they are skipped.
+The full measurement on 42 conversations is src/pipeline/evaluate_conversations.py.
 """
 import pytest
 
@@ -39,8 +41,8 @@ def test_missing_date_is_asked_then_the_answer_fills_it(chat):
     s = chat.say("je cherche un hôtel à jerba")
     assert s["route"] == "clarifier" and s["reply"] == "Pour quelle date ?"
     assert s["pending"] == {"slot": "date", "times_asked": 1}
-    s = chat.say("demain")                                         # alone, the filter says OTHER: rule A ignores it
-    assert s["route"] == "hotels" and s["route_reason"].startswith("A:")
+    s = chat.say("demain")                                         # Mistral sees the question it answers
+    assert s["route"] == "hotels" and s["route_reason"].startswith("answer")
     assert s["slots"]["place"] == "Djerba" and s["slots"]["date"] == "2026-11-26"
     assert s["result"]["tool"] == "search_hotels" and s["pending"] is None
 
@@ -50,7 +52,7 @@ def test_flight_without_date_gives_the_timetable_then_a_date_follows_up(chat):
     assert s["route"] == "flights" and "timetable" in s["result"]["data"]
     assert s["result"]["defaults_used"]["origin"] == "Tunis"
     s = chat.say("tomorrow")
-    assert s["route"] == "flights" and s["route_reason"].startswith("B:")
+    assert s["route"] == "flights" and s["route_reason"].startswith(("follow_up", "correction"))
     assert s["result"]["arguments"]["date"] == "2026-11-26"
 
 
@@ -149,3 +151,46 @@ def test_the_responder_receives_the_conversation_defaults_and_data(chat, fake_ll
     request = fake_llm[-1][-1]["content"]                # last prompt sent to the (fake) Responder
     assert "Latest message: flights to paris on friday?" in request
     assert 'DEFAULTS: {"origin": "Tunis"}' in request and '"destination": "Paris"' in request
+
+
+# ---------- what the previous design could not do (it is measured on 42 conversations by evaluate_conversations) ----
+
+def test_anything_cheaper_refines_the_last_results(chat):
+    chat.say("hotels in sousse from december 5 for 3 nights")
+    s = chat.say("anything cheaper?")
+    assert s["route"] == "refine" and s["result"]["arguments"]["refine"] == "cheaper"
+    assert s["result"]["arguments"]["city"] == "Sousse"                    # the same search, re-sorted
+
+
+def test_one_with_a_pool_keeps_only_hotels_with_a_pool(chat):
+    chat.say("un hôtel à djerba pour demain")
+    s = chat.say("il y en a un avec piscine ?")
+    assert s["route"] == "refine"
+    assert all("pool" in h["facilities"] for h in s["result"]["data"]["hotels"])
+
+
+def test_two_requests_in_one_message_run_two_experts(chat):
+    s = chat.say("I need a flight to paris on friday and a hotel there")
+    assert sorted(r["topic"] for r in s["results"]) == ["flight_search", "hotel_search"]
+    assert {r["tool"] for r in s["results"]} == {"search_flights", "search_hotels"}
+
+
+def test_off_topic_with_a_city_is_refused_then_the_old_subject_continues(chat):
+    chat.say("weather in sfax tomorrow?")
+    s = chat.say("give me a good recipe from sfax")
+    assert s["route"] == "chat" and s["chat_kind"] == "off_topic"
+    s = chat.say("and in gabes?")
+    assert s["topic"] == "weather" and s["result"]["arguments"]["city"] == "Gabes"
+
+
+def test_correction_of_the_number_of_nights(chat):
+    chat.say("un hôtel à Mahdia à partir de vendredi pour 2 nuits")
+    s = chat.say("non, 4 nuits")
+    assert s["route"] == "hotels" and s["result"]["arguments"]["checkout"] == "2026-12-01"
+
+
+def test_two_misunderstood_messages_get_the_help_message(chat):
+    s = chat.say("hmm")
+    assert s["chat_kind"] == "unclear"
+    s = chat.say("the thing from before")
+    assert s["chat_kind"] == "help"

@@ -6,13 +6,17 @@
 The LLM labels the message TRAVEL or OTHER. If its answer is unclear we treat the message as travel:
 refusing a real customer (false rejection) is the worst mistake for the chatbot.
 
-Two prompt versions (both measured by src/travel_filter/evaluate.py, so the report can compare them):
+Prompt versions (all measured by src/travel_filter/evaluate.py, so the report can compare them):
   v1 - zero-shot baseline: a short instruction only, the model answers one word.
   v3 - used by the chatbot (src/pipeline/understanding.py):
          - a stricter definition of TRAVEL and OTHER,
          - "greetings, thanks and acknowledgements are OTHER",
          - 16 solved examples taken from the TRAIN set (few-shot), English and French,
          - the answer is FORCED to be {"label": "TRAVEL"} or {"label": "OTHER"} by a JSON schema (no unclear answers).
+  v4 - used by the chatbot since the Conversation Understanding call (src/pipeline/interpreter.py) replaced the
+       filter call: Mistral says what KIND of message it is (new request, follow-up... small talk, off-topic);
+       small_talk and off_topic = OTHER. Here it sees the message ALONE (empty memory) + what NER + rules found in
+       it, so v3 and v4 are compared on the same single messages.
   (v2 = v3 without the greetings sentence; it was a step toward v3 and is no longer kept.)
 """
 
@@ -21,7 +25,7 @@ import json
 from src.llm.ollama_client import chat
 
 DEFAULT_MODEL = "mistral:7b-instruct"   # the project's single LLM for every LLM task
-VERSIONS = (1, 3)
+VERSIONS = (1, 3, 4)
 
 PROMPT_V1 = (
     "You are a classifier for a travel agency chatbot. Decide whether the user's message is about travel: "
@@ -96,8 +100,23 @@ def read_label(raw, version):
     return "TRAVEL" if answer.startswith("TRAVEL") else "OTHER" if answer.startswith("OTHER") else ""
 
 
+def classify_with_understanding(text, model):
+    """v4: the bot's Conversation Understanding call on a message alone (no conversation yet)."""
+    from src.ner.extract import extract_entities
+    from src.ner.rules import extract_slots
+    from src.pipeline.interpreter import interpret
+    slots = extract_slots(text, entities=extract_entities(text))
+    u = interpret({"text": text, "history": [], **slots}, model)
+    if u is None:
+        return {"is_travel": True, "label": "", "raw": "", "seconds": 0.0}            # unusable answer -> travel
+    label = "OTHER" if u["kind"] in ("small_talk", "off_topic") else "TRAVEL"
+    return {"is_travel": label == "TRAVEL", "label": label, "raw": u["raw"], "seconds": u["seconds"]}
+
+
 def classify_travel(text, model=DEFAULT_MODEL, version=3):
     """Return {"is_travel": bool, "label": TRAVEL / OTHER / "" (unclear), "raw": the model's answer, "seconds"}."""
+    if version == 4:
+        return classify_with_understanding(text, model)
     messages = build_messages(text, version)
     if version == 1:
         raw, seconds = chat(model, messages, temperature=0.0, max_tokens=5)
